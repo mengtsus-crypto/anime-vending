@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>點算繳帳使用說明</title>
+<style>
+/* VOICE work — a pocket card for booth staff, plain and quick to scan on a phone
+   IDEA the laminated cheat card taped next to the coin counter: black ink, one red for money warnings
+   PICTURE each task as a short numbered route with the real button names drawn as keys
+   COLOUR white ground, black ink, steel grey panels, alarm red for warnings; same as the app
+   TYPE system Chinese sans, large bold step lines
+   LAYOUT one column, section chips on top, every task a card of 3-5 steps */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16191c);--ink:light-dark(#111416,#eef1f3);--mut:light-dark(#545c63,#a3acb4);--pan:light-dark(#eef1f3,#1f2327);--line:light-dark(#d0d6db,#3a4047);--red:light-dark(#d41f14,#ff6a60);--redbg:light-dark(#fde9e7,#3a1a18);--okbg:light-dark(#e3f3e8,#17301f);--ok:light-dark(#1f7a3d,#6fd08f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.65 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
+html{scroll-padding-top:64px;scroll-behavior:smooth}
+.wrap{max-width:680px;margin:0 auto;padding:0 max(16px,4vw)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--ink);color:var(--bg);padding:28px 0 22px}
+.top h1{font-size:clamp(28px,7vw,40px);line-height:1.1;margin:0 0 8px;letter-spacing:-.01em}
+.top p{margin:0;opacity:.85;font-size:16px}
+.chips{position:sticky;top:0;z-index:3;background:var(--bg);border-bottom:1px solid var(--line)}
+.chips .wrap{display:flex;gap:6px;overflow-x:auto;padding-top:10px;padding-bottom:10px}
+.chips a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:6px 12px;border-radius:999px;background:var(--pan)}
+</style>
+<header class="top"><div class="wrap">
+<h1>機台點算・繳帳 使用說明</h1>
+<p>給現場排班正職。先看「現場流程」知道每天要做什麼，再看各功能怎麼操作。</p>
+</div></header>
+<nav class="chips" aria-label="章節"><div class="wrap">
+<a href="#flow">現場流程</a><a href="#login">登入</a><a href="#home">首頁</a><a href="#count">點算</a><a href="#sold">完售</a><a href="#fix">改錯</a><a href="#pay">繳帳</a><a href="#petty">零用金</a><a href="#audit">盤點</a><a href="#more">其他</a><a href="#faq">常見問題</a>
+</div></nav>
+
+<style>
+section{padding:26px 0 6px}
+h2{font-size:24px;line-height:1.2;margin:0 0 4px}
+.sub{color:var(--mut);font-size:15px;margin:0 0 12px}
+ol.st{list-style:none;counter-reset:s;margin:0;padding:0}
+ol.st>li{counter-increment:s;position:relative;padding:12px 0 12px 46px;border-bottom:1px solid var(--line)}
+ol.st>li:last-child{border-bottom:0}
+ol.st>li::before{content:counter(s);position:absolute;left:0;top:12px;width:32px;height:32px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:700;font-size:16px}
+ol.st b.s{display:block;font-size:18px}
+.k{display:inline-block;border:1.5px solid var(--ink);border-radius:8px;padding:0 8px;font-size:15px;font-weight:700;line-height:1.6;white-space:nowrap;background:var(--bg)}
+.k.f{background:var(--ink);color:var(--bg)}
+.k.r{border-color:var(--red);color:var(--red)}
+.tip{background:var(--pan);border-radius:12px;padding:12px 14px;margin:12px 0;font-size:15.5px}
+.tip b{display:block;margin-bottom:2px}
+.warn{background:var(--redbg);color:var(--red);border-radius:12px;padding:12px 14px;margin:12px 0;font-size:15.5px}
+.warn b{display:block;margin-bottom:2px}
+.card{border:1px solid var(--line);border-radius:14px;padding:4px 16px;margin:10px 0}
+.denoms{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.denoms span{border:1px solid var(--line);border-radius:8px;padding:2px 10px;font-size:15px;font-variant-numeric:tabular-nums}
+.denoms span.m{border-color:var(--ink);font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.grid div{background:var(--pan);border-radius:12px;padding:10px 12px;font-size:15px}
+.grid div b{display:block;font-size:16px}
+.grid div.big{background:var(--ink);color:var(--bg)}
+.lit{background:var(--okbg)!important;color:var(--ok)}
+@media(max-width:420px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+
+<main class="wrap">
+
+
+<style>
+.tl{position:relative;margin:8px 0 0;padding-left:22px;border-left:3px solid var(--ink)}
+.ph{position:relative;margin:0 0 18px}
+.ph::before{content:"";position:absolute;left:-31px;top:6px;width:15px;height:15px;border-radius:50%;background:var(--bg);border:3px solid var(--ink)}
+.ph.loop::before{background:var(--red);border-color:var(--red)}
+.ph h3{font-size:19px;margin:0;line-height:1.3}
+.ph .when{font-size:14px;color:var(--mut);margin-bottom:4px}
+.ph ul{margin:6px 0 0;padding-left:20px}
+.ph li{margin-bottom:6px}
+.sys{display:inline-block;font-size:12px;font-weight:700;background:var(--ink);color:var(--bg);border-radius:4px;padding:0 6px;margin-right:4px;vertical-align:1px}
+</style>
+<section id="flow">
+<h2>現場流程：每天要做的事</h2>
+<p class="sub">黑底標籤 <span class="sys">網頁</span> 是要在點算繳帳網頁上做的動作，其他是現場實體作業。</p>
+<div class="tl">
+
+<div class="ph"><div class="when">進場上架時</div><h3>準備錢盒與大水庫</h3><ul>
+<li>請場內人員協助保留<b>撲克牌紙箱</b>，用來收各機台的 50 元。紙盒底部和內側四邊貼地毯膠，防止 50 元從縫隙漏掉。</li>
+<li>每個紙盒寫上機台簡稱，要跟網頁上的名稱對得起來，例如「(普) 花子君」「(果) 芙莉蓮 A 左」。<b>一台一盒，不要共用。</b></li>
+<li>同作品有兩台（左／右、A／B）或廠商不同的，盒子上一定要寫清楚，避免登記錯台。</li>
+<li>準備一個摺疊籃當<b>大水庫</b>，放兌幣機整理出來的鈔票。</li>
+<li>準備 2 個長型小紙盒（一番賞獎品紙盒最剛好）放進兌幣機錢箱抽屜收 100 元。</li>
+</ul></div>
+
+<div class="ph"><div class="when">每天開店前</div><h3>開機與檢查</h3><ul>
+<li>依「說明」裡的步驟開機，確認每台機台畫面正常；阿拉丁卡片機開機約跑 1 分鐘。</li>
+<li>普泰機台檯面要有「一次限投一枚 50 元」的標語。</li>
+<li>確認兌幣機可以正常兌幣。</li>
+<li><span class="sys">網頁</span> 打開網頁確認已登入，名字是自己。</li>
+</ul></div>
+
+<div class="ph loop"><div class="when">營業中・反覆進行（生意好時建議 11:00／13:00／15:00）</div><h3>收錢盒 → 點算 → 登記 → 投回兌幣機</h3><ul>
+<li>收各機台的錢盒。點錢時注意錢箱周圍有沒有彈出來的 50 元。</li>
+<li>用數幣機點好每一台的 50 元。</li>
+<li><span class="sys">網頁</span> 點算登記，<b>機台要選對、數量要打對</b>。</li>
+<li>登記完，才把這台的 50 元投回兌幣機，繼續給客人兌換。</li>
+<li>有空檔就整理兌幣機錢箱抽屜裡的鈔票（100／500／1000）：每 10 張對折、100 張一捆，放進大水庫。錢箱抽屜要完整拉出，檢查有沒有遺漏的鈔票。拿出紙盒後，馬上把備用紙盒放回去。</li>
+<li>機台賣完：<span class="sys">網頁</span> 按「完售」。</li>
+</ul></div>
+
+<div class="ph"><div class="when">一天 2 次（積極可 3 次）</div><h3>繳帳給財務</h3><ul>
+<li>從大水庫拿出要繳的鈔票，整理好並<b>自己複點一次</b>。</li>
+<li><span class="sys">網頁</span> 繳帳登記，依面額輸入張數，確認大水庫剩餘金額。</li>
+<li>交給財務時只要說各面額幾張、合計多少，不用報每台業績。</li>
+<li>大水庫鈔票不夠：先整理兌幣機錢箱的鈔票湊足；還是不夠就先繳一部分，剩下的下一次再一起繳。</li>
+</ul></div>
+
+<div class="ph"><div class="when">收攤前</div><h3>最後一輪</h3><ul>
+<li>收最後一輪錢盒，<span class="sys">網頁</span> 點算登記。</li>
+<li>整理兌幣機錢箱的鈔票放進大水庫。</li>
+<li>依負責人指示做當天最後一次繳帳，或 <span class="sys">網頁</span> 大水庫盤點。</li>
+<li>當天沒繳完的錢可以隔天第一次繳帳一起繳，網頁會自動累計在大水庫裡。</li>
+</ul></div>
+
+<div class="ph"><div class="when">檔期第二天之後（業績好時）</div><h3>歸還零用金</h3><ul>
+<li>兌幣機已經可以靠各機台的 50 元運轉時，可以把零用金還給財務，減少身上的現金。</li>
+<li><span class="sys">網頁</span> 在繳帳頁登記「零用金繳回」，可以分批還。</li>
+</ul></div>
+
+</div>
+</section>
+
+<section id="login">
+<h2>登入</h2>
+<p class="sub">第一次用才需要，之後同一支手機會自動登入。</p>
+<ol class="st">
+<li><b class="s">打開負責人給的網址</b>建議加到手機主畫面，之後一點就開。</li>
+<li><b class="s">輸入活動密碼和自己的名字</b>名字會記錄在每一筆登記裡，請用大家認得的名字。</li>
+<li><b class="s">按 <span class="k f">進入</span></b></li>
+</ol>
+<div class="tip"><b>換人用同一支手機</b>點右上角自己的名字 → 輸入新名字 → <span class="k">更換</span>。</div>
+</section>
+
+<section id="home">
+<h2>首頁：今天的狀況一眼看完</h2>
+<div class="grid">
+<div class="big"><b>大水庫・帳面金額</b>現在手上應該有多少錢（含零用金）</div>
+<div><b>今日點算總額</b>今天點到的業績</div>
+<div><b>今日銷量</b>今天賣出幾抽</div>
+<div><b>今日已繳帳</b>今天交給財務多少</div>
+</div>
+<p class="sub">下方是「最近點算」，點任一筆可以查看或修改。底部四個按鈕：首頁、點算、繳帳、報表。</p>
+</section>
+
+<section id="count">
+<h2>點算登記</h2>
+<p class="sub">收一台機台的錢盒，就登記一次。熱門機台一天點好幾次沒關係，每次都是一筆。</p>
+<ol class="st">
+<li><b class="s">收錢盒，用數幣機點好</b>一台一盒，不要混在一起。</li>
+<li><b class="s">按底部 <span class="k">點算</span>，點那台機台</b>不確定是哪台，點名稱旁的 <span class="k">▣</span> 看商品縮圖對照。</li>
+<li><b class="s">輸入數量</b>大部分只有 50 元，在「50 元」那格輸入<b>枚數</b>，金額和抽數會自動算好。</li>
+<li><b class="s">按 <span class="k f">送出</span></b>那台會亮綠色並標「剛登記」。</li>
+<li><b class="s">登記完，再把 50 元投回兌幣機</b></li>
+</ol>
+<div class="warn"><b>先登記，再投回兌幣機</b>錢一旦投進去就分不出是哪台的。機台選對、數量打對，再投。</div>
+<div class="tip"><b>面額順序</b><div class="denoms"><span class="m">50</span><span class="m">100</span><span class="m">500</span><span class="m">1000</span><span>1</span><span>5</span><span>10</span><span>200</span><span>2000</span></div>前四個一直顯示，其他面額按 <span class="k">＋ 展開</span>。</div>
+<div class="tip"><b>清單怎麼排</b>右上角可切換：<span class="k">依位置</span> 照攤位擺放順序，適合逐台收錢盒；<span class="k">依金額</span> 今天賣最多的排最前面。每台下面的小字是「最後點算時間・今天點了幾次」。<br>登記後清單會先停住不跳動，點上方的「點此更新排序」才會重新排。</div>
+</section>
+
+<section id="sold">
+<h2>機台完售</h2>
+<ol class="st">
+<li><b class="s">在點算頁點那台機台</b></li>
+<li><b class="s">按 <span class="k">完售</span> → <span class="k f">完售</span></b>系統會記下完售時間，機台移到清單最下面。</li>
+</ol>
+<div class="tip"><b>完售後錢盒還有錢？</b>照樣點那台登記，完售不影響點算。按錯了，點進去按 <span class="k">取消完售</span>。</div>
+</section>
+
+<section id="fix">
+<h2>登記錯了怎麼改</h2>
+<p class="sub">每次修改都會留紀錄，放心改，不要另外補一筆。</p>
+<ol class="st">
+<li><b class="s">找到那筆紀錄</b>首頁「最近點算」、或點算頁點那台機台看「今日紀錄」，點那一筆。</li>
+<li><b class="s">改成正確的內容</b>可以改機台、時間、數量。</li>
+<li><b class="s">按 <span class="k f">儲存修改</span></b>修改原因可以不填，但寫一下更清楚。</li>
+</ol>
+<div class="tip"><b>左右兩台登記反了（例如芙莉蓮 A 左／右）</b>在「機台」欄改選另一台就好，同作品的機台會排在選單最上面。改完兩台的金額會自動重算。</div>
+<div class="tip"><b>整筆不該登記</b>點進那筆 → <span class="k">刪除這筆</span>。</div>
+<div class="tip"><b>想知道誰登記的</b>點每筆右邊的 <span class="k">i</span>，會看到登記人、時間、面額明細和修改紀錄。</div>
+</section>
+
+<section id="pay">
+<h2>繳帳給財務</h2>
+<p class="sub">一天約 2～3 次。從大水庫（兌幣機裡整理出來的鈔票）拿錢繳。</p>
+<ol class="st">
+<li><b class="s">整理鈔票</b>每 10 張對折，100 張一捆，繳帳比較快。</li>
+<li><b class="s">按底部 <span class="k">繳帳</span>，依面額輸入張數</b>例如 1000 元 × 30、500 元 × 20、100 元 × 151。</li>
+<li><b class="s">自己再複點一次，確認金額</b></li>
+<li><b class="s">按 <span class="k f">確認繳帳</span></b>畫面會顯示繳完後大水庫剩多少，再按一次確認。</li>
+</ol>
+<div class="warn"><b>出現「繳帳金額大於大水庫」</b>先停下來。可能有機台還沒登記，或兌幣機錢箱還有鈔票沒整理出來。</div>
+<div class="tip"><b>大水庫鈔票不夠繳</b>先整理兌幣機錢箱的鈔票。還是不夠，就只輸入這次實際繳的張數，剩下的下次再繳，網頁會自動累計。</div>
+<div class="tip"><b>財務只需要總數</b>告訴財務各面額幾張、合計多少即可，不用報每台機台的業績。</div>
+</section>
+
+<section id="petty">
+<h2>零用金繳回</h2>
+<ol class="st">
+<li><b class="s">在繳帳頁的「零用金繳回」輸入這次要還的金額</b>可以分好幾次還。</li>
+<li><b class="s">按 <span class="k">繳回</span> → <span class="k f">確認繳回</span></b>會在繳帳明細標「零用金」，不算進業績繳帳。</li>
+</ol>
+</section>
+
+<section id="audit">
+<h2>大水庫盤點</h2>
+<p class="sub">負責人要求時做，或覺得帳不對時做。</p>
+<ol class="st">
+<li><b class="s">繳帳頁切到 <span class="k">大水庫盤點</span></b></li>
+<li><b class="s">把手上大水庫的錢依面額點好、輸入</b></li>
+<li><b class="s">看「差額」</b>$0 就是對的；不是 $0 會變紅色，可以在備註寫可能的原因。</li>
+<li><b class="s">按 <span class="k f">儲存盤點</span></b>盤點只做紀錄，不會改掉帳面金額。</li>
+</ol>
+</section>
+
+<section id="more">
+<h2>其他功能</h2>
+<div class="card"><ol class="st">
+<li><b class="s">報表</b>看每台機台的業績排行，也能查某段時間（例如 11:00～14:00）各機台點到多少錢。</li>
+<li><b class="s">說明</b>右上角 <span class="k">說明</span>：分成「使用說明」（就是這份）和「機台說明」（普泰、阿拉丁、睿儀、兌幣機的補卡、換耗材、卡幣、清幣）。按 <span class="k">另開視窗 ↗</span> 可以和點算畫面並排對照。</li>
+<li><b class="s">管理</b>右上角 <span class="k">管理</span>：機台、檔期與密碼設定，由負責人操作。</li>
+</ol></div>
+</section>
+
+<section id="faq">
+<h2>常見問題</h2>
+<div class="tip"><b>送出後別人的手機看得到嗎？</b>看得到，所有手機會同步更新。</div>
+<div class="tip"><b>現場網路斷了</b>可以照常登記，網路恢復後會自動送出。<b style="display:inline;color:var(--red)">在恢復前不要關掉網頁</b>，否則還沒送出的登記可能會不見。建議開手機熱點。</div>
+<div class="tip"><b>突然要重新登入</b>通常是負責人改了活動密碼，跟負責人要新密碼。</div>
+<div class="tip"><b>機台卡幣，要退 50 元給客人</b>從那台機台的錢盒拿 50 元退給客人，點算時照錢盒實際的枚數登記就好。阿拉丁卡片機的處理方式請看「說明」。</div>
+<div class="tip"><b>找不到某台機台</b>可能已完售（在清單最下面），或被負責人停用。</div>
+<div class="tip"><b>首頁的大水庫跟手上的錢對不起來</b>先檢查有沒有機台點了沒登記、或登記錯台，再做一次「大水庫盤點」並告訴負責人。</div>
+</section>
+
+<p class="sub" style="padding:20px 0 40px">有問題請找當天負責人。</p>
+</main>
+</body>
+</html>
