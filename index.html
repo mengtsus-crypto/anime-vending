@@ -80,6 +80,8 @@ input.in:focus,select.in:focus,textarea.in:focus{outline:2px solid var(--ink);ou
 .thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .thumbs img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;background:var(--pan);cursor:zoom-in}
 .thumbs .t{position:relative}
+.imgerr{aspect-ratio:3/4;display:grid;place-items:center;text-align:center;font-size:12px;color:var(--mut);background:var(--pan);border-radius:8px;padding:8px}
+.urltag{position:absolute;left:4px;bottom:4px;font-size:11px;background:rgba(0,0,0,.6);color:#fff;border-radius:4px;padding:0 5px}
 .thumbs .t button{position:absolute;top:4px;right:4px;border:0;border-radius:50%;width:26px;height:26px;background:rgba(0,0,0,.6);color:#fff}
 .zoom img{width:100%;border-radius:8px}
 .mrow{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)}
@@ -135,7 +137,7 @@ const SEED=[
 ['W','W07','果','抽卡機','黃泉使者 A','',1],['W','W08','果','壓克力抽卡機','鋼之鍊金術師 A','',1],['W','W09','果','抽卡機','鬼滅之刃 A','',1],['W','W10','果','抽卡機','鬼滅之刃 B','',1],['W','W11','普','抽卡機','花子君','',2],['W','W12','普','透卡機','魔法少女小圓 A','',1],['W','W13','普','透卡機','JOJO S6','',1],
 ['W','X3','阿','兌幣機','兌幣機 3','L 型左側',0,'x'],
 ['W','W14','阿','卡片機','（暫定）阿-卡機','',1],['W','W15','阿','抽卡機','（暫定）阿-抽卡','',1],['W','W16','普','抽卡機','（暫定）普-抽卡','',1],['W','W17','宜','抽卡機','（暫定）宜-抽卡','',1],['W','W18','果','載具卡片機','（暫定）果-載具','',1],['W','W19','果','抽卡機','（暫定）果-抽卡','',1]];
-const seedMachines=()=>{const o={E:0,W:0};return SEED.map(s=>({area:AREA_OLD[s[0]],code:s[1],vendor:s[2],type:s[3],name:s[4],note:s[5],perPull:s[6]||1,kind:s[7]==='x'?'exchange':'machine',price:50,initStock:0,prodNo:'',program:'',invoiceName:'',firstEvent:'',active:true,order:++o[s[0]],soldAt:null,soldLog:[]}))};
+const seedMachines=()=>{const o={E:0,W:0};return SEED.map(s=>{const nm=s[4].match(/^(.*?)\s([A-Z])$/);return {area:AREA_OLD[s[0]],code:s[1],vendor:s[2],type:s[7]==='x'?'':s[3],program:nm?nm[1]:s[4],style:nm?nm[2]:'',note:s[5],perPull:s[6]||1,kind:s[7]==='x'?'exchange':'machine',price:null,initStock:0,prodNo:'',invoiceName:'',firstEvent:'',active:true,order:++o[s[0]],soldAt:null,soldLog:[]}})};
 
 const AREA_OLD={E:'入口對面',W:'作品牆對面'};
 /* ---------- 資料層：示範模式（本機） ---------- */
@@ -203,7 +205,18 @@ function areaList(){const base=(S.settings&&S.settings.areas)||['入口對面','
 const machinesSorted=()=>{const L=areaList();return [...S.machines].sort((a,b)=>(L.indexOf(a.area)-L.indexOf(b.area))||((a.order||0)-(b.order||0)))};
 const sellers=()=>machinesSorted().filter(m=>m.kind!=='exchange'&&m.active!==false);
 const pulls=(m,amt)=>m&&m.price?Math.floor(amt/m.price):0;
-const label=m=>m?('('+m.vendor+') '+m.name+(m.note?'・'+m.note:'')):'（已刪除的機台）';
+const SHORT=()=>(S.settings&&S.settings.shortNames)||{};
+function label(m){if(!m)return'（已刪除的機台）';const nt=m.note?'・'+m.note:'';if(m.kind==='exchange')return (m.program||m.name||'兌幣機')+nt;
+  const sh=(m._short!==undefined&&m._short!=='')?m._short:(SHORT()[m.program]||m.program||m.name||'');
+  return (m.type||'')+(m.vendor?'('+m.vendor+')':'')+sh+(m.style||'')+nt}
+const sameKey=m=>[m.type,m.vendor,m.program||m.name,m.style].join('|');
+function parseInvoice(t){
+  const s=String(t||'').replace(/（/g,'(').replace(/）/g,')').replace(/\s+/g,'').trim();
+  const m=s.match(/^(.+?)-(.+?)\(([^()]{1,6})\)(?:\(全\d+款-?1抽(\d+)張\))?$/);if(!m)return null;
+  let body=m[2].replace(/_/g,''),style='';
+  const sm=body.match(/^(.*?)([A-Za-z])款$/);if(sm){body=sm[1];style=sm[2].toUpperCase()}else body=body.replace(/款$/,'');
+  const o={type:m[1],program:body,style,vendor:m[3]};if(m[4])o.perPull=+m[4];return o}
+
 function totals(){
   const L=live(),tk=todayKey();
   const cnt=L.reduce((s,c)=>s+c.amt,0);
@@ -302,7 +315,7 @@ function countOrder(mode){
 function mRow(m,info,withCode){
   const i=info[m.id],lit=UI.lit===m.id&&Date.now()<UI.litUntil;
   const sub=m.soldAt?'完售 '+mdhm(m.soldAt)+(i?'・今日 '+money(i.amt):''):i?'最後點算 '+hm(i.last)+'・今日 '+i.n+' 次':'今日尚未點算';
-  return '<div class="r tap'+(lit?' lit':'')+'" data-act="count" data-id="'+m.id+'"'+(m.soldAt?' style="color:var(--mut)"':'')+'><span class="nm"><span>'+(withCode?esc(m.code)+' ':'')+esc(label(m))+' <button class="th" data-act="thumbs" data-id="'+m.id+'" aria-label="商品縮圖">▣</button>'+(lit?' <span class="pill ok sm">剛登記</span>':'')+(m.soldAt?' <span class="pill red sm">完售</span>':'')+'</span><span class="tm">'+sub+'</span></span><span class="n">'+(i?money(i.amt):'—')+'</span></div>';
+  return '<div class="r tap'+(lit?' lit':'')+'" data-act="count" data-id="'+m.id+'"'+(m.soldAt?' style="color:var(--mut)"':'')+'><span class="nm"><span>'+esc(label(m))+' <button class="th" data-act="thumbs" data-id="'+m.id+'" aria-label="商品縮圖">▣</button>'+(lit?' <span class="pill ok sm">剛登記</span>':'')+(m.soldAt?' <span class="pill red sm">完售</span>':'')+'</span><span class="tm">'+sub+'</span></span><span class="n">'+(i?money(i.amt):'—')+'</span></div>';
 }
 function countView(){
   const tk=todayKey();if(UI.sortDay!==tk){UI.sortDay=tk;UI.sortMode=null;UI.frozen=null}
@@ -319,7 +332,7 @@ function countView(){
     areaList().forEach(a=>{
       if(!S.machines.some(m=>m.area===a&&m.active!==false&&!m.soldAt))return;
       h+='<div class="ar">'+esc(a)+'</div><div class="list">';
-      machinesSorted().filter(m=>m.area===a&&m.active!==false&&!m.soldAt).forEach(m=>{h+=m.kind==='exchange'?'<div class="r mutd" style="font-size:12px;padding:5px 2px"><span>'+esc(m.name)+(m.note?'・'+esc(m.note):'')+'</span></div>':mRow(m,info,true)});
+      machinesSorted().filter(m=>m.area===a&&m.active!==false&&!m.soldAt).forEach(m=>{h+=m.kind==='exchange'?'<div class="r mutd" style="font-size:12px;padding:5px 2px"><span>'+esc(label(m))+'</span></div>':mRow(m,info,true)});
       h+='</div>';
     });
   }
@@ -330,7 +343,7 @@ function openCount(id){
   const m=mById(id);if(!m)return;
   const M={d:{},more:false};
   const recs=live().filter(c=>c.mid===id&&dk(c.ts)===todayKey()).sort((a,b)=>b.ts-a.ts);
-  sheet('<div class="shd"><div><h2>'+esc(label(m))+'</h2><div class="tm">'+esc(m.code)+'・'+esc(m.type)+'・單價 '+m.price+'・一抽 '+m.perPull+' 張</div></div><button class="x" data-act="close" aria-label="關閉">×</button></div>'+
+  sheet('<div class="shd"><div><h2>'+esc(label(m))+'</h2><div class="tm">'+esc(m.area)+'・'+esc(m.type)+(m.price?'・單價 '+m.price:'・<b style="color:var(--red)">單價未設定</b>')+'・一抽 '+m.perPull+' 張</div></div><button class="x" data-act="close" aria-label="關閉">×</button></div>'+
    '<button class="pill" data-act="thumbs" data-id="'+m.id+'">▣ 看商品縮圖</button>'+(m.soldAt?' <span class="pill red">完售 '+mdhm(m.soldAt)+'</span>':'')+
    '<div id="cd">'+denomInputs('c',M)+'</div>'+
    '<div class="tot"><span id="c_tot" class="n">$0・0 抽</span></div><div class="err" id="c_err"></div>'+
@@ -406,10 +419,10 @@ function rankView(){
   let h='<div class="chips"><button class="pill'+(all?' on':'')+'" data-act="scope" data-v="all">整個檔期</button>'+eventDays().map(d=>'<button class="pill'+(UI.repScope===d?' on':'')+'" data-act="scope" data-v="'+d+'">'+md(new Date(d+'T00:00').getTime())+'</button>').join('')+'</div>'+
    '<div class="g2" style="margin-bottom:8px"><select class="in" data-act-change="vendor" aria-label="廠商"><option value="">全部廠商</option>'+vendors.map(v=>'<option'+(UI.repVendor===v?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select><select class="in" data-act-change="area" aria-label="區域"><option value="">全部區域</option>'+areaList().map(a=>'<option'+(UI.repArea===a?' selected':'')+'>'+esc(a)+'</option>').join('')+'</select></div>'+
    '<div class="g2" style="margin-bottom:8px"><div class="m"><small>'+(all?'檔期業績':'當日業績')+'</small><div class="v n">'+money(tot)+'</div></div><div class="m"><small>'+(all?'檔期銷量':'當日銷量')+'</small><div class="v n">'+num(tp)+' 抽</div></div></div>'+
-   '<div class="list"><div class="r tm"><span>排名・機台</span><span>金額・抽數'+(all?'・剩餘庫存':'')+'</span></div>';
+   '<div class="list"><div class="r tm"><span>排名・機台（抽數'+(all?'・剩餘庫存':'')+'）</span><span>金額</span></div>';
   ms.forEach((m,i)=>{const a=agg[m.id]||0;let st='';
     if(all){if(m.initStock>0){const left=m.initStock-pulls(m,allAgg[m.id]||0)*m.perPull;st='・'+(left<m.initStock*.1?'<b style="color:var(--red)">剩 '+num(left)+' 張</b>':'剩 '+num(left)+' 張')}else st='・<span class="mutd">庫存未設定</span>'}
-    h+='<div class="r tap" data-act="mDetail" data-id="'+m.id+'"><span class="nm"><span>'+(i+1)+'. '+esc(label(m))+(m.active===false?' <span class="pill sm">停用</span>':'')+'</span>'+(m.soldAt?'<span class="tm">完售 '+mdhm(m.soldAt)+'</span>':'')+'</span><span class="n" style="text-align:right">'+money(a)+'・'+num(pulls(m,a))+st+'</span></div><div class="bar"><i style="width:'+(a/max*100).toFixed(1)+'%"></i></div>'});
+    h+='<div class="r tap" data-act="mDetail" data-id="'+m.id+'"><span class="nm"><span>'+(i+1)+'. '+esc(label(m))+(m.active===false?' <span class="pill sm">停用</span>':'')+'</span><span class="tm">'+(m.price?num(pulls(m,a))+' 抽':'<b style="color:var(--red)">單價未設定</b>')+st+(m.soldAt?'・完售 '+mdhm(m.soldAt):'')+'</span></span><span class="n" style="text-align:right;font-weight:700">'+money(a)+'</span></div><div class="bar"><i style="width:'+(a/max*100).toFixed(1)+'%"></i></div>'});
   return h+'</div><p class="hint">'+(all?'剩餘庫存 ＝ 初始庫存 − 累計抽數 × 一抽張數，低於 10% 標紅。':'')+'點任一機台看每日、每次點算的明細。</p>';
 }
 function rangeView(){
@@ -431,7 +444,7 @@ function openDetail(id){
   const m=mById(id);if(!m)return;
   const L=live().filter(c=>c.mid===id).sort((a,b)=>b.ts-a.ts);
   const tot=L.reduce((s,c)=>s+c.amt,0);const by={};L.forEach(c=>(by[dk(c.ts)]=by[dk(c.ts)]||[]).push(c));
-  let h='<div class="shd"><div><h2>'+esc(label(m))+'</h2><div class="tm">'+esc(m.code)+'・'+esc(m.type)+'</div></div><button class="x" data-act="close" aria-label="關閉">×</button></div>'+
+  let h='<div class="shd"><div><h2>'+esc(label(m))+'</h2><div class="tm">'+esc(m.area)+'・'+esc(m.type)+'</div></div><button class="x" data-act="close" aria-label="關閉">×</button></div>'+
    '<div class="g2"><div class="m"><small>檔期金額</small><div class="v n">'+money(tot)+'</div></div><div class="m"><small>檔期抽數</small><div class="v n">'+num(pulls(m,tot))+'</div></div></div>'+
    '<div class="kv" style="margin-top:8px"><span>剩餘庫存</span><span class="n">'+(m.initStock>0?num(m.initStock-pulls(m,tot)*m.perPull)+' / '+num(m.initStock)+' 張':'未設定')+'</span></div>'+
    '<div class="kv"><span>完售</span><span>'+(m.soldAt?mdhm(m.soldAt):'—')+'</span></div>'+[['產品編號','prodNo'],['節目','program'],['發票品名','invoiceName'],['拓銷首檔','firstEvent']].filter(x=>m[x[1]]).map(x=>'<div class="kv"><span>'+x[0]+'</span><span>'+esc(m[x[1]])+'</span></div>').join('');
@@ -450,9 +463,9 @@ function infoAudit(id){const a=S.audits.find(x=>x.id===id);if(!a)return;
   sheet('<div class="shd"><h2>大水庫盤點</h2><button class="x" data-act="close" aria-label="關閉">×</button></div><div class="kv"><span>時間</span><span>'+mdhm(a.ts)+'</span></div><div class="kv"><span>登記人</span><span>'+esc(a.by)+'</span></div>'+DEN.filter(k=>a.d[k]).map(k=>'<div class="kv"><span>'+k+' 元 × '+a.d[k]+'</span><span class="n">'+money(k*a.d[k])+'</span></div>').join('')+'<div class="kv"><span>帳面</span><span class="n">'+money(a.book)+'</span></div><div class="kv"><span>實際</span><span class="n">'+money(a.amt)+'</span></div><div class="kv"><b>差額</b><b class="n">'+sgn(a.diff)+'</b></div>'+(a.note?'<div class="kv"><span>備註</span><span>'+esc(a.note)+'</span></div>':'')+(a.by===me.name||isAdmin?'<button class="btn g w" data-act="delAudit" data-id="'+a.id+'" style="margin-top:10px">刪除這筆盤點</button>':''))}
 function editCount(id){
   const c=S.counts.find(x=>x.id===id);if(!c)return;const cur=mById(c.mid);
-  const base=cur?cur.name:'';const ms=sellers();
-  const same=ms.filter(m=>m.name===base),rest=ms.filter(m=>m.name!==base);
-  const opt=m=>'<option value="'+m.id+'"'+(m.id===c.mid?' selected':'')+'>'+esc(m.code+' '+label(m))+(m.id===c.mid?'（目前）':'')+'</option>';
+  const base=cur?sameKey(cur):'';const ms=sellers();
+  const same=ms.filter(m=>sameKey(m)===base),rest=ms.filter(m=>sameKey(m)!==base);
+  const opt=m=>'<option value="'+m.id+'"'+(m.id===c.mid?' selected':'')+'>'+esc(label(m)+'（'+m.area+'）')+(m.id===c.mid?'（目前）':'')+'</option>';
   sheet.M={d:{...c.d},more:false};
   sheet('<div class="shd"><h2>編輯點算紀錄</h2><button class="x" data-act="close" aria-label="關閉">×</button></div>'+
    '<div class="fl"><label for="e_m">機台</label><select class="in" id="e_m">'+(same.length>1?'<optgroup label="同作品（左右互換）">'+same.map(opt).join('')+'</optgroup><optgroup label="其他機台">'+rest.map(opt).join('')+'</optgroup>':ms.map(opt).join(''))+(cur?'':'<option value="'+esc(c.mid)+'" selected>（已刪除的機台）</option>')+'</select></div>'+
@@ -475,13 +488,16 @@ function editPay(id){
 function liveCount(){const e=$('#c_tot');if(!e)return;const d=readDen(),a=sumD(d);e.textContent=money(a)+(sheet.price?'・'+Math.floor(a/sheet.price)+' 抽':'');DEN.forEach(k=>['c','e'].forEach(p=>{const v=$('#'+p+'v'+k);if(v)v.textContent=money(k*(d[k]||0))}))}
 
 /* ---------- 縮圖 ---------- */
+function parseUrls(t){return String(t||'').split(/[\s,;，；、]+/).map(x=>x.trim()).filter(x=>/^https?:\/\//i.test(x))}
+function imgSrc(u){const g=u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]+)/);if(g)return 'https://drive.google.com/thumbnail?id='+g[1]+'&sz=w1200';if(/dropbox\.com/.test(u))return u.replace('dl=0','raw=1');return u}
 async function showThumbs(id,edit){
   const m=mById(id);if(!m)return;
   sheet('<div class="shd"><div><h2>'+esc(label(m))+'</h2><div class="tm">商品縮圖</div></div><button class="x" data-act="close" aria-label="關閉">×</button></div><p class="hint">載入中…</p>');
-  let imgs=[];try{imgs=await store.thumbs(id)}catch(e){}
+  let up=[];try{up=await store.thumbs(id)}catch(e){}
+  const urls=(m.imgUrls||[]).map(imgSrc);const imgs=up.concat(urls);
   const body=(edit?'<label class="btn g w" style="display:flex;justify-content:center;align-items:center;margin-bottom:10px">上傳縮圖（可多選或直接拍照）<input type="file" accept="image/*" multiple id="up" data-id="'+id+'" style="display:none"></label>':'')+
-   (imgs.length?'<div class="thumbs">'+imgs.map((s,i)=>'<div class="t"><img src="'+esc(s)+'" alt="商品縮圖 '+(i+1)+'" data-act="zoom" data-i="'+i+'">'+(edit?'<button data-act="delThumb" data-id="'+id+'" data-i="'+i+'" aria-label="刪除">×</button>':'')+'</div>').join('')+'</div>':'<p class="hint">'+(edit?'還沒有縮圖。':'還沒有縮圖，請管理員在「機台設定」上傳。')+'</p>')+
-   (edit?'<button class="btn g w" data-act="editMachine" data-id="'+id+'" style="margin-top:10px">返回機台設定</button>':'');
+   (imgs.length?'<div class="thumbs">'+imgs.map((s,i)=>'<div class="t"><img src="'+esc(s)+'" alt="商品縮圖 '+(i+1)+'" data-act="zoom" data-i="'+i+'" referrerpolicy="no-referrer" onerror="imgErr(this)">'+(edit&&i<up.length?'<button data-act="delThumb" data-id="'+id+'" data-i="'+i+'" aria-label="刪除">×</button>':'')+(i>=up.length?'<span class="urltag">網址</span>':'')+'</div>').join('')+'</div>':'<p class="hint">'+(edit?'還沒有縮圖。可以在這裡上傳照片，或在編輯機台時填「圖片網址」。':'還沒有縮圖，請管理員在「機台設定」上傳或填入圖片網址。')+'</p>')+
+   (edit?(urls.length?'<p class="hint">標「網址」的圖片來自外部連結，要刪改請到編輯機台的「圖片網址」。</p>':'')+'<button class="btn g w" data-act="editMachine" data-id="'+id+'" style="margin-top:10px">返回機台設定</button>':'');
   showThumbs.imgs=imgs;
   sheet('<div class="shd"><div><h2>'+esc(label(m))+'</h2><div class="tm">商品縮圖・'+imgs.length+' 張</div></div><button class="x" data-act="close" aria-label="關閉">×</button></div>'+body);
 }
@@ -520,25 +536,39 @@ function adminView(){
 function machinesAdmin(){
   const L=areaList();if(!L.includes(UI.adminArea))UI.adminArea=L[0];const a=UI.adminArea;
   const ms=machinesSorted().filter(m=>m.area===a);
-  return '<div class="row2" style="justify-content:space-between;align-items:center"><button class="btn g sm" data-act="areas">管理區域</button><button class="btn sm" data-act="newMachine">＋ 新增機台</button></div><div class="chips" style="margin-top:8px">'+L.map((x,i)=>'<button class="pill'+(x===a?' on':'')+'" data-act="area" data-i="'+i+'">'+esc(x)+' '+S.machines.filter(m=>m.area===x&&m.kind!=='exchange').length+'</button>').join('')+'</div>'+(ms.length?'':'<p class="hint">這個區域還沒有機台。</p>')+
-   '<div class="row2" style="margin:10px 0 4px"><label class="btn g sm" style="display:inline-flex;align-items:center">匯入 Excel／CSV<input type="file" id="mimport" accept=".xlsx,.xls,.csv" style="display:none"></label><button class="btn g sm" data-act="mTemplate">下載機台清單（範本）</button></div><p class="hint">先下載目前的機台清單，在 Excel 修改後再匯入；以「編號」對應，同編號會更新，新編號會新增。按住 ⋮⋮ 拖曳可調整排放順序。</p><div id="mlist">'+ms.map(m=>'<div class="mrow" data-id="'+m.id+'"><span class="handle" aria-label="拖曳">⋮⋮</span><span class="grow nm"><span>'+esc(m.code)+' '+(m.kind==='exchange'?esc(m.name)+'（位置參考）':esc(label(m)))+'</span><span class="tm">'+(m.kind==='exchange'?'兌幣機':esc(m.type)+'・'+m.price+' 元・一抽 '+m.perPull+' 張・庫存 '+(m.initStock?num(m.initStock)+' 張':'未設定'))+(m.active===false?'・停用':'')+'</span></span><button class="pill" data-act="editMachine" data-id="'+m.id+'">編輯</button></div>').join('')+'</div>';
+  return '<div class="row2" style="justify-content:space-between;align-items:center"><span class="row2"><button class="btn g sm" data-act="areas">管理區域</button><button class="btn g sm" data-act="shorts">作品簡稱</button></span><button class="btn sm" data-act="newMachine">＋ 新增機台</button></div><div class="chips" style="margin-top:8px">'+L.map((x,i)=>'<button class="pill'+(x===a?' on':'')+'" data-act="area" data-i="'+i+'">'+esc(x)+' '+S.machines.filter(m=>m.area===x&&m.kind!=='exchange').length+'</button>').join('')+'</div>'+(ms.length?'':'<p class="hint">這個區域還沒有機台。</p>')+
+   '<div class="row2" style="margin:10px 0 4px"><label class="btn g sm" style="display:inline-flex;align-items:center">匯入 Excel／CSV<input type="file" id="mimport" accept=".xlsx,.xls,.csv" style="display:none"></label><button class="btn g sm" data-act="mTemplate">下載機台清單（範本）</button></div><p class="hint">先下載目前的機台清單，在 Excel 修改後再匯入；新增機台就在最下面加一列，系統代碼留空。按住 ⋮⋮ 拖曳可調整排放順序。</p><div id="mlist">'+ms.map(m=>'<div class="mrow" data-id="'+m.id+'"><span class="handle" aria-label="拖曳">⋮⋮</span><span class="grow nm"><span>'+(m.kind==='exchange'?esc(label(m))+'（位置參考）':esc(label(m)))+'</span><span class="tm">'+(m.kind==='exchange'?'兌幣機':(m.price?m.price+' 元':'<b style="color:var(--red)">單價未設定</b>')+'・一抽 '+m.perPull+' 張・庫存 '+(m.initStock?num(m.initStock)+' 張':'未設定'))+(m.active===false?'・停用':'')+'</span></span><button class="pill" data-act="editMachine" data-id="'+m.id+'">編輯</button></div>').join('')+'</div>';
 }
 let sortable;
 function initSortable(){const el=$('#mlist');if(!el||!window.Sortable)return;sortable=Sortable.create(el,{handle:'.handle',animation:150,ghostClass:'ghost',onEnd:async()=>{const ids=[...el.children].map(x=>x.dataset.id);for(let i=0;i<ids.length;i++){const m=mById(ids[i]);if(m&&m.order!==i+1)await store.update('machines',ids[i],{order:i+1})}toast('已更新排放順序')}})}
 function editMachine(id){
-  const m=id?mById(id):{area:UI.adminArea,code:'',vendor:'',type:'抽卡機',name:'',note:'',price:50,perPull:1,initStock:0,kind:'machine',active:true};
+  const m=id?mById(id):{area:UI.adminArea,vendor:'',type:'',program:'',style:'',note:'',price:'',perPull:1,initStock:0,kind:'machine',active:true,invoiceName:'',prodNo:''};
   const used=id&&S.counts.some(c=>c.mid===id);
-  const f=(l,k,t,ex)=>'<div class="fl"><label for="m_'+k+'">'+l+'</label><input class="in" id="m_'+k+'" type="'+(t||'text')+'" value="'+esc(m[k]??'')+'"'+(t==='number'?' inputmode="numeric"':'')+(ex||'')+'></div>';
-  sheet('<div class="shd"><h2>'+(id?'編輯 '+esc(m.code):'新增機台')+'</h2><button class="x" data-act="close" aria-label="關閉">×</button></div>'+
-   '<div class="g2">'+f('編號','code')+'<div class="fl"><label for="m_kind">種類</label><select class="in" id="m_kind"><option value="machine"'+(m.kind!=='exchange'?' selected':'')+'>販售機台</option><option value="exchange"'+(m.kind==='exchange'?' selected':'')+'>兌幣機（位置參考）</option></select></div></div>'+
-   f('作品名稱','name')+'<div class="g2">'+f('廠商（果／阿／普／宜…）','vendor')+f('機台類型','type')+'</div>'+
-   '<div class="g2">'+f('備註（左／右）','note')+'<div class="fl"><label for="m_area">區域（可選或輸入新區域）</label><input class="in" id="m_area" list="arealist" value="'+esc(m.area||'')+'"><datalist id="arealist">'+areaList().map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist></div></div>'+
-   '<div class="g2">'+f('單價（元）','price','number')+f('一抽張數','perPull','number')+'</div>'+f('初始庫存（張）','initStock','number')+'<div class="g2">'+f('產品編號','prodNo')+f('節目','program')+'</div>'+f('發票品名','invoiceName')+f('拓銷首檔','firstEvent')+
+  const v=k=>k==='short'?((SHORT()[m.program])||''):(m[k]??'');
+  const f=(l,k,t,ph)=>'<div class="fl"><label for="m_'+k+'">'+l+'</label><input class="in" id="m_'+k+'" data-mf="1" type="'+(t||'text')+'" value="'+esc(v(k))+'"'+(t==='number'?' inputmode="numeric"':'')+(ph?' placeholder="'+esc(ph)+'"':'')+'></div>';
+  sheet('<div class="shd"><h2>'+(id?'編輯機台':'新增機台')+'</h2><button class="x" data-act="close" aria-label="關閉">×</button></div>'+
+   '<div class="box grey" style="margin-top:0"><div class="tm">系統顯示名稱</div><b id="m_preview">'+esc(label(m))+'</b></div>'+
+   '<div class="g2"><div class="fl"><label for="m_kind">種類</label><select class="in" id="m_kind" data-mf="1"><option value="machine"'+(m.kind!=='exchange'?' selected':'')+'>販售機台</option><option value="exchange"'+(m.kind==='exchange'?' selected':'')+'>兌幣機（位置參考）</option></select></div>'+
+   '<div class="fl"><label for="m_area">區域（可選或輸入新的）</label><input class="in" id="m_area" list="arealist" value="'+esc(m.area||'')+'"><datalist id="arealist">'+areaList().map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist></div></div>'+
+   '<div class="fl"><label for="m_invoiceName">發票品名</label><div class="row2"><input class="in" id="m_invoiceName" data-mf="1" style="flex:1" value="'+esc(m.invoiceName||'')+'" placeholder="抽卡機-刀劍神域A款(果)(全20款-1抽1張)"><button class="btn g sm" data-act="parseInv">拆解填入</button></div></div><div class="err" id="m_perr"></div>'+
+   f('產品編號','prodNo')+
+   '<div class="g2">'+f('機台類型','type','text','抽卡機')+f('廠商','vendor','text','果／阿／普／宜')+'</div>'+
+   '<div class="g2">'+f('節目','program','text','刀劍神域')+f('款式','style','text','A')+'</div>'+
+   '<div class="g2">'+f('作品簡稱（同節目共用）','short','text','留空＝用節目名稱')+f('備註（左／右）','note')+'</div>'+
+   '<div class="g2">'+f('單價（元）','price','number','50 或 100')+f('一抽張數','perPull','number')+'</div>'+
+   '<div class="g2">'+f('初始庫存（張）','initStock','number')+f('拓銷首檔','firstEvent')+'</div>'+
+   '<div class="fl"><label for="m_imgs">圖片網址（一行一個，可放多張）</label><textarea class="in" id="m_imgs" rows="3" placeholder="https://…">'+esc((m.imgUrls||[]).join('\n'))+'</textarea></div>'+
    '<div class="err" id="m_err"></div>'+
    (id?'<button class="btn g w" data-act="thumbsEdit" data-id="'+id+'" style="margin-bottom:8px">▣ 商品縮圖（上傳／刪除）</button>':'<p class="hint">儲存後即可上傳商品縮圖。</p>')+
-   '<div class="row2" style="justify-content:space-between">'+(id?(used?'<button class="btn g" data-act="toggleActive" data-id="'+id+'">'+(m.active===false?'恢復啟用':'停用')+'</button>':'<button class="btn g" data-act="delMachine" data-id="'+id+'">刪除</button>'):'')+'<button class="btn" data-act="saveMachine" data-id="'+(id||'')+'" style="flex:1">儲存</button></div>'+
+   '<div class="row2" style="justify-content:space-between">'+(id?(used?'<button class="btn g" data-act="toggleActive" data-id="'+id+'">'+(m.active===false?'恢復啟用':'停用')+'</button>':'<button class="btn g" data-act="delMachine" data-id="'+id+'">刪除</button>')+'<button class="btn g" data-act="dupMachine" data-id="'+id+'">複製一台</button>':'')+'<button class="btn" data-act="saveMachine" data-id="'+(id||'')+'" style="flex:1">儲存</button></div>'+
    (used?'<p class="hint">已有點算紀錄的機台不能刪除，可改為停用；業績仍保留在報表。</p>':''));
 }
+function formMachine(){const g=k=>{const e=$('#m_'+k);return e?e.value.trim():''};return{kind:g('kind'),type:g('type'),vendor:g('vendor'),program:g('program').replace(/_/g,''),style:g('style').toUpperCase(),note:g('note'),short:g('short')}}
+function machineFromForm(){const g=k=>$('#m_'+k).value.trim(),fm=formMachine(),pr=g('price');return{kind:fm.kind,type:fm.type,vendor:fm.vendor,program:fm.program,style:fm.style,note:fm.note,area:g('area'),invoiceName:g('invoiceName'),prodNo:g('prodNo'),price:pr&&+pr>0?Math.floor(+pr):null,perPull:Math.max(1,+g('perPull')||1),initStock:Math.max(0,+g('initStock')||0),firstEvent:g('firstEvent'),imgUrls:parseUrls($('#m_imgs').value)}}
+function previewMachine(){const e=$('#m_preview');if(!e)return;const o=formMachine();e.textContent=label({...o,_short:o.short})}
+function shortSheet(){const progs=[...new Set(S.machines.filter(m=>m.kind!=='exchange'&&m.program).map(m=>m.program))].sort();const map=SHORT();
+  sheet('<div class="shd"><div><h2>作品簡稱</h2><div class="tm">同一個節目設定一次，所有款式、之後的檔期都會套用</div></div><button class="x" data-act="close" aria-label="關閉">×</button></div>'+
+   (progs.length?progs.map((p,i)=>'<div class="fl"><label for="sn'+i+'">'+esc(p)+'</label><input class="in" id="sn'+i+'" data-prog="'+esc(p)+'" value="'+esc(map[p]||'')+'" placeholder="留空＝顯示「'+esc(p)+'」"></div>').join('')+'<button class="btn w" data-act="saveShort">儲存簡稱</button>':'<p class="hint">還沒有填節目的機台。</p>'))}
 
 /* ---------- 說明 ---------- */
 const DOCS=[['guide','使用說明','guide.html'],['machine','機台說明','manual.html']];
@@ -558,6 +588,7 @@ document.addEventListener('input',e=>{
   const b=e.target.dataset.bind;
   if(b){const [a,k]=b.split('.');if(k){(UI.f[a]=UI.f[a]||{})[k]=e.target.value}else if(/^r(Date|From|To)$/.test(a))UI[a]=e.target.value;else UI.f[a]=e.target.value;updateLive()}
   if(e.target.dataset.den)liveCount();
+  if(e.target.dataset.mf)previewMachine();
 });
 const logEdit=(arr,text,reason)=>[...(arr||[]),{at:Date.now(),by:me.name,text,reason:reason||''}];
 document.addEventListener('click',async e=>{
@@ -583,7 +614,7 @@ document.addEventListener('click',async e=>{
   case 'unsold':{const m=mById(id);await store.update('machines',id,{soldAt:null,soldLog:[...(m.soldLog||[]),{at:Date.now(),by:me.name,text:'取消完售'}]});closeSheet();toast('已取消完售');break}
   case 'thumbs':showThumbs(id,false);break;
   case 'thumbsEdit':showThumbs(id,true);break;
-  case 'zoom':{const s=showThumbs.imgs[+t.dataset.i];const back=$('#sheet').innerHTML;$('#sheet').innerHTML='<div class="shd"><span></span><button class="x" id="zb" aria-label="返回">×</button></div><div class="zoom"><img src="'+esc(s)+'" alt="放大圖"></div>';$('#zb').onclick=()=>{$('#sheet').innerHTML=back};break}
+  case 'zoom':{const s=showThumbs.imgs[+t.dataset.i];if(!s)break;const back=$('#sheet').innerHTML;$('#sheet').innerHTML='<div class="shd"><span></span><button class="x" id="zb" aria-label="返回">×</button></div><div class="zoom"><img src="'+esc(s)+'" alt="放大圖" referrerpolicy="no-referrer"></div>';$('#zb').onclick=()=>{$('#sheet').innerHTML=back};break}
   case 'zoomSrc':sheet('<div class="shd"><span class="tm">可用雙指縮放</span><button class="x" data-act="close" aria-label="關閉">×</button></div><div class="zoom"><img src="'+esc(t.getAttribute('src'))+'" alt="'+esc(t.alt)+'"></div>');break;
   case 'delThumb':{const imgs=await store.thumbs(id);imgs.splice(+t.dataset.i,1);await store.setThumbs(id,imgs);showThumbs(id,true);break}
   case 'infoCount':infoCount(id);break;
@@ -592,7 +623,7 @@ document.addEventListener('click',async e=>{
   case 'editCount':editCount(id);break;
   case 'saveEdit':{const c=S.counts.find(x=>x.id===id),nm=$('#e_m').value,ts=new Date($('#e_t').value).getTime(),d=readDen(),amt=sumD(d);
     if(!amt){$('#e_err').textContent='金額不能為 0，要刪除請按「刪除這筆」';break}if(!ts){$('#e_err').textContent='請輸入時間';break}
-    const ch=[];if(nm!==c.mid)ch.push('機台 '+(mById(c.mid)?mById(c.mid).code+' '+label(mById(c.mid)):'?')+' → '+mById(nm).code+' '+label(mById(nm)));if(Math.abs(ts-c.ts)>=60000)ch.push('時間 '+mdhm(c.ts)+' → '+mdhm(ts));if(amt!==c.amt||dText(d)!==dText(c.d))ch.push('金額 '+money(c.amt)+' → '+money(amt)+'（'+dText(d)+'）');
+    const ch=[];if(nm!==c.mid)ch.push('機台 '+(mById(c.mid)?label(mById(c.mid)):'?')+' → '+label(mById(nm)));if(Math.abs(ts-c.ts)>=60000)ch.push('時間 '+mdhm(c.ts)+' → '+mdhm(ts));if(amt!==c.amt||dText(d)!==dText(c.d))ch.push('金額 '+money(c.amt)+' → '+money(amt)+'（'+dText(d)+'）');
     if(!ch.length){closeSheet();break}
     await store.update('counts',id,{mid:nm,ts,d,amt,edits:logEdit(c.edits,ch.join('；'),$('#e_r').value.trim())});closeSheet();toast('已修改');break}
   case 'delCount':{const c=S.counts.find(x=>x.id===id);const r=await ask('刪除點算紀錄','確定刪除 '+esc(label(mById(c.mid)))+' '+mdhm(c.ts)+' '+money(c.amt)+'？刪除後會從業績與大水庫扣除，紀錄仍保留在修改紀錄中。','刪除',true);if(!r)break;await store.update('counts',id,{deleted:true,edits:logEdit(c.edits,'刪除這筆')});closeSheet();toast('已刪除');break}
@@ -640,15 +671,23 @@ document.addEventListener('click',async e=>{
   case 'areaRen':{const L=areaList(),a=L[+t.dataset.i];const r=await ask('區域改名','「'+esc(a)+'」改成：','改名',false,{ph:a},v=>!v.trim()?'請輸入名稱':(v.trim()!==a&&L.includes(v.trim()))?'已經有這個區域':null);if(r===null)break;const v=r.trim();if(v!==a){for(const m of S.machines.filter(m=>m.area===a))await store.update('machines',m.id,{area:v});await saveAreas(L.map(x=>x===a?v:x));if(UI.adminArea===a)UI.adminArea=v;if(UI.repArea===a)UI.repArea=''}setTimeout(areaSheet,60);break}
   case 'mImportGo':mImportGo();break;
   case 'editMachine':editMachine(id);break;
-  case 'saveMachine':{const g=k=>$('#m_'+k).value.trim();if(!g('name')||!g('code')||!g('area')){$('#m_err').textContent='請填寫編號、名稱與區域';break}
-    if(S.machines.some(x=>x.code===g('code')&&x.id!==id)){$('#m_err').textContent='編號 '+g('code')+' 已經有其他機台使用';break}
-    if(!areaList().includes(g('area'))||!(S.settings.areas||[]).includes(g('area')))await store.saveSettings({areas:[...new Set(areaList().concat([g('area')]))]});
-    const o={code:g('code'),name:g('name'),vendor:g('vendor'),type:g('type'),note:g('note'),area:g('area'),kind:g('kind'),price:Math.max(1,+g('price')||50),perPull:Math.max(1,+g('perPull')||1),initStock:Math.max(0,+g('initStock')||0),prodNo:g('prodNo'),program:g('program'),invoiceName:g('invoiceName'),firstEvent:g('firstEvent')};
-    if(id){const m=mById(id);if(m.area!==o.area)o.order=Math.max(0,...S.machines.filter(x=>x.area===o.area).map(x=>x.order))+1;await store.update('machines',id,o)}
-    else{o.order=Math.max(0,...S.machines.filter(x=>x.area===o.area).map(x=>x.order))+1;o.active=true;o.soldAt=null;o.soldLog=[];await store.add('machines',o)}
-    closeSheet();toast('已儲存');break}
+  case 'saveMachine':{const g=k=>$('#m_'+k).value.trim();const fm=formMachine();
+    if(!fm.program||!g('area')){$('#m_err').textContent='請填寫節目（兌幣機填名稱）與區域';break}
+    const pr=g('price');if(pr&&!(+pr>0)){$('#m_err').textContent='單價要是數字';break}
+    const o=machineFromForm();
+    if(!(S.settings.areas||[]).includes(o.area))await store.saveSettings({areas:[...new Set(areaList().concat([o.area]))]});
+    const sm={...SHORT()};if(fm.short&&fm.short!==fm.program)sm[fm.program]=fm.short;else delete sm[fm.program];if(JSON.stringify(sm)!==JSON.stringify(SHORT()))await store.saveSettings({shortNames:sm});
+    if(id){const m=mById(id);if(m.area!==o.area)o.order=Math.max(0,...S.machines.filter(x=>x.area===o.area).map(x=>x.order||0))+1;await store.update('machines',id,o)}
+    else{o.order=Math.max(0,...S.machines.filter(x=>x.area===o.area).map(x=>x.order||0))+1;o.active=true;o.soldAt=null;o.soldLog=[];o.code='';await store.add('machines',o)}
+    closeSheet();toast(o.price?'已儲存':'已儲存，記得補上單價');break}
+  case 'parseInv':{const pi=parseInvoice($('#m_invoiceName').value);if(!pi){$('#m_perr').textContent='無法拆解，格式應為「機台類型-節目A款(廠商)(全N款-1抽M張)」';break}$('#m_perr').textContent='';['type','vendor','program','style','perPull'].forEach(k=>{if(pi[k]!==undefined&&$('#m_'+k))$('#m_'+k).value=pi[k]});previewMachine();toast('已填入，請確認後儲存');break}
+  case 'dupMachine':{const m=mById(id),f=machineFromForm();if(!f.program||!f.area){$('#m_err').textContent='請先填寫節目與區域';break}const {id:_,...rest}=m;const o={...rest,...f,note:f.note==='左'?'右':f.note==='右'?'左':f.note,order:(m.order||0)+0.5,soldAt:null,soldLog:[]};
+    await store.update('machines',id,{...f,note:f.note||'左'});if(!f.note)o.note='右';
+    const nid=await store.add('machines',o);closeSheet();toast('已複製一台：'+label(o));setTimeout(()=>editMachine(nid),150);break}
+  case 'shorts':shortSheet();break;
+  case 'saveShort':{const sm={...SHORT()};document.querySelectorAll('#sheet [data-prog]').forEach(i=>{const p=i.dataset.prog,v=i.value.trim();if(v&&v!==p)sm[p]=v;else delete sm[p]});await store.saveSettings({shortNames:sm});closeSheet();toast('已儲存作品簡稱');break}
   case 'toggleActive':{const m=mById(id);await store.update('machines',id,{active:m.active===false});closeSheet();break}
-  case 'delMachine':{const r=await ask('刪除機台','確定刪除 '+esc(mById(id).code)+'？','刪除',true);if(!r)break;await store.remove('machines',id);try{await store.setThumbs(id,[])}catch(x){}closeSheet();break}
+  case 'delMachine':{const r=await ask('刪除機台','確定刪除 '+esc(label(mById(id)))+'？','刪除',true);if(!r)break;await store.remove('machines',id);try{await store.setThumbs(id,[])}catch(x){}closeSheet();break}
   case 'doc':UI.doc=t.dataset.v;render();break;
   }
 });
@@ -660,50 +699,67 @@ function areaSheet(){const L=areaList();
 async function saveAreas(L){await store.saveSettings({areas:L})}
 
 /* ---------- 機台匯入 / 範本 ---------- */
-const MCOLS=[['編號','code'],['區域','area'],['排放順序','order'],['種類','kind'],['廠商','vendor'],['機台類型','type'],['作品名稱','name'],['備註（左右）','note'],['單價','price'],['一抽張數','perPull'],['初始庫存','initStock'],['產品編號','prodNo'],['節目','program'],['發票品名','invoiceName'],['拓銷首檔','firstEvent'],['狀態','active']];
-function machineRows(){return machinesSorted().map(m=>({'編號':m.code,'區域':m.area,'排放順序':m.order,'種類':m.kind==='exchange'?'兌幣機':'販售機台','廠商':m.vendor||'','機台類型':m.type||'','作品名稱':m.name||'','備註（左右）':m.note||'','單價':m.price,'一抽張數':m.perPull,'初始庫存':m.initStock||0,'產品編號':m.prodNo||'','節目':m.program||'','發票品名':m.invoiceName||'','拓銷首檔':m.firstEvent||'','狀態':m.active===false?'停用':'啟用'}))}
+const MCOLS=[['系統代碼','id'],['區域','area'],['排放順序','order'],['種類','kind'],['發票品名','invoiceName'],['產品編號','prodNo'],['機台類型','type'],['廠商','vendor'],['節目','program'],['作品簡稱','short'],['款式','style'],['備註（左右）','note'],['單價','price'],['一抽張數','perPull'],['初始庫存','initStock'],['拓銷首檔','firstEvent'],['圖片網址','imgUrls'],['狀態','active']];
+const MALIAS={'作品名稱':'program','備註':'note','左右':'note','ITEM':'prodNo','品名':'invoiceName'};
+function colOf(k){const raw=String(k??'').trim(),base=raw.replace(/[（(].*?[)）]/g,'').trim();const c=MCOLS.find(x=>x[0]===raw||x[0].replace(/（.*?）/g,'')===base||x[1]===raw);return c?c[1]:(MALIAS[base]||MALIAS[raw]||null)}
+function machineRows(){const sm=SHORT();return machinesSorted().map(m=>({'系統代碼':m.id,'區域':m.area,'排放順序':m.order,'種類':m.kind==='exchange'?'兌幣機':'販售機台','發票品名':m.invoiceName||'','產品編號':m.prodNo||'','機台類型':m.type||'','廠商':m.vendor||'','節目':m.program||m.name||'','作品簡稱':sm[m.program]||'','款式':m.style||'','備註（左右）':m.note||'','單價':m.price||'','一抽張數':m.perPull||'','初始庫存':m.initStock||0,'拓銷首檔':m.firstEvent||'','圖片網址':(m.imgUrls||[]).join('\n'),'狀態':m.active===false?'停用':'啟用'}))}
 function mTemplate(){if(!window.XLSX){toast('Excel 元件載入失敗，請確認網路');return}
   const wb=XLSX.utils.book_new(),ws=XLSX.utils.json_to_sheet(machineRows(),{header:MCOLS.map(c=>c[0])});
-  ws['!cols']=MCOLS.map(c=>({wch:['作品名稱','發票品名','拓銷首檔'].includes(c[0])?22:10}));
+  ws['!cols']=MCOLS.map(c=>({wch:c[0]==='發票品名'?40:c[0]==='圖片網址'?36:['節目','系統代碼','拓銷首檔','產品編號'].includes(c[0])?18:10}));
   XLSX.utils.book_append_sheet(wb,ws,'機台清單');
-  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['欄位','填寫方式'],['編號','必填，例如 E01、W14。用來對應機台：同編號會更新，新編號會新增。'],['區域','入口對面／作品牆對面'],['排放順序','數字，同一區由小到大；留空則排在該區最後'],['種類','販售機台／兌幣機（兌幣機只當位置參考）'],['作品名稱','必填'],['備註（左右）','同作品有兩台時填 左／右'],['單價','數字，預設 50'],['一抽張數','數字，預設 1'],['初始庫存','數字（張）'],['狀態','啟用／停用'],['其他','產品編號、節目、發票品名、拓銷首檔、廠商、機台類型為文字，可留空'],['注意','檔案裡沒有的機台不會被刪除；商品縮圖不在匯入範圍，請在機台設定上傳']]),'填寫說明');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['欄位','填寫方式'],['系統代碼','系統自動產生，用來對應機台，請不要修改。新增機台時留空。'],['區域','例如 入口對面、作品牆對面、出口旁。填新的名稱會自動建立新區域；新機台沒填會放在「未分區」。'],['排放順序','數字，同一區由小到大；留空則排在該區最後'],['種類','販售機台／兌幣機（兌幣機只當位置參考）'],['發票品名','公司系統的發票品名，例如「抽卡機-刀劍神域A款(果)(全20款-1抽1張)」。系統會自動拆出機台類型、廠商、節目、款式、一抽張數；這幾欄有另外填寫時，以填寫的為準。'],['產品編號','公司系統的產品編號（ITEM）。沒有系統代碼時，用產品編號對應機台。'],['作品簡稱','顯示在系統上的作品名稱，例如節目「葬送的芙莉蓮」簡稱「芙莉蓮」。同一個節目只要填一次。'],['款式','A、B、C…'],['備註（左右）','同款有兩台時填 左／右，各一列'],['單價','必填，50 或 100。沒填的機台點算時算不出抽數'],['一抽張數','數字'],['初始庫存','數字（張）'],['圖片網址','商品圖片網址，多張用換行或逗號分隔。Google 雲端硬碟要設成「知道連結的任何人都能查看」'],['狀態','啟用／停用'],['公司系統匯出檔','可以直接匯入只有「發票品名」「產品編號」兩欄的檔案'],['注意','檔案裡沒有的機台不會被刪除；在網頁上傳的照片不會被匯入覆蓋']]),'填寫說明');
   XLSX.writeFile(wb,'機台清單_'+todayKey()+'.xlsx')}
 async function mImport(file){
   if(!window.XLSX){toast('Excel 元件載入失敗，請確認網路');return}
   let rows;try{const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''})}catch(e){toast('無法讀取檔案');return}
-  const errs=[],seen=new Set(),ops=[];
+  const errs=[],seen=new Set(),ops=[],shorts={};
   const str=v=>String(v??'').trim();
   rows.forEach((r,i)=>{
-    const o={};Object.keys(r).forEach(k=>{const c=MCOLS.find(x=>x[0]===str(k).replace('(','（').replace(')','）')||x[1]===str(k));if(c)o[c[1]]=str(r[k])});
+    const o={};Object.keys(r).forEach(k=>{const c=colOf(k);if(c&&!(c in o&&o[c]))o[c]=str(r[k])});
     const line='第 '+(i+2)+' 列';
-    if(!o.code){if(Object.values(o).some(v=>v))errs.push(line+'：缺少編號');return}
-    if(seen.has(o.code)){errs.push(line+'：編號 '+o.code+' 重複');return}seen.add(o.code);
-    const cur=S.machines.find(m=>m.code===o.code);
-    const p={};
-    if('area' in o&&o.area)p.area=AREA_OLD[o.area.toUpperCase()]||o.area;
-    if('kind' in o&&o.kind)p.kind=/兌幣/.test(o.kind)?'exchange':'machine';
-    for(const k of ['price','perPull','initStock','order']){if(k in o&&o[k]!==''){const n=Number(o[k].replace(/,/g,''));if(!isFinite(n)||n<0){errs.push(line+'：'+MCOLS.find(c=>c[1]===k)[0]+'「'+o[k]+'」不是數字');return}p[k]=Math.floor(n)}}
-    for(const k of ['vendor','type','name','note','prodNo','program','invoiceName','firstEvent'])if(k in o)p[k]=o[k];
-    if('active' in o&&o.active)p.active=!/停用/.test(o.active);
+    if(!Object.values(o).some(v=>v))return;
+    const p={},flags=[];
+    if(o.invoiceName){p.invoiceName=o.invoiceName;const pi=parseInvoice(o.invoiceName);if(pi){for(const k of ['type','vendor','program','style','perPull'])if(pi[k]!==undefined&&!(o[k]))p[k]=pi[k]}else flags.push('發票品名無法拆解，請手動補欄位')}
+    if(o.area)p.area=AREA_OLD[o.area.toUpperCase()]||o.area;
+    if(o.kind)p.kind=/兌幣/.test(o.kind)?'exchange':'machine';
+    for(const k of ['price','perPull','initStock','order']){if(k in o&&o[k]!==''){const n=Number(o[k].replace(/[,$元]/g,''));if(!isFinite(n)||n<0){errs.push(line+'：'+MCOLS.find(c=>c[1]===k)[0]+'「'+o[k]+'」不是數字');return}p[k]=Math.floor(n)}}
+    for(const k of ['vendor','type','note','prodNo','firstEvent'])if(o[k])p[k]=o[k];
+    if(o.program)p.program=o.program.replace(/_/g,'');
+    if(o.style)p.style=o.style.replace(/款$/,'').toUpperCase();
+    if('imgUrls' in o&&o.imgUrls!=='')p.imgUrls=parseUrls(o.imgUrls);
+    if(o.active)p.active=!/停用/.test(o.active);
+    if(o.short&&p.program&&o.short!==p.program)shorts[p.program]=o.short;
+    let cur=null,how='';
+    if(o.id){if(seen.has(o.id)){errs.push(line+'：系統代碼重複（可能是複製了整列），新機台請把系統代碼清空');return}seen.add(o.id);cur=mById(o.id)||null;if(!cur)how='系統代碼找不到，當成新增'}
+    else if(p.prodNo){const c=S.machines.filter(m=>m.prodNo===p.prodNo&&!seen.has(m.id));const m=c.find(m=>(m.note||'')===(p.note||''))||(c.length===1&&!p.note?c[0]:null);if(m){cur=m;seen.add(m.id);how='依產品編號對應'}}
+    if(!cur&&!o.id&&p.program){const k=sameKey(p)+'|'+(p.note||'');const m=S.machines.find(m=>!seen.has(m.id)&&sameKey(m)+'|'+(m.note||'')===k);if(m){cur=m;seen.add(m.id);how='依名稱對應'}}
     if(!cur){
-      if(!p.name){errs.push(line+'：新機台 '+o.code+' 缺少作品名稱');return}
-      if(!p.area){errs.push(line+'：新機台 '+o.code+' 缺少區域');return}
-      ops.push({type:'add',code:o.code,o:{code:o.code,area:p.area,kind:p.kind||'machine',vendor:p.vendor||'',type:p.type||'',name:p.name,note:p.note||'',price:p.price||50,perPull:p.perPull||1,initStock:p.initStock||0,prodNo:p.prodNo||'',program:p.program||'',invoiceName:p.invoiceName||'',firstEvent:p.firstEvent||'',active:p.active!==false,order:p.order||0,soldAt:null,soldLog:[]}});
+      if(!p.program){if(o.invoiceName)p.program=o.invoiceName;else{errs.push(line+'：缺少發票品名或節目');return}}
+      if(!p.price&&(p.kind||'machine')==='machine')flags.push('沒有單價');
+      ops.push({type:'add',how:[how].concat(flags).filter(Boolean).join('・'),o:{code:'',area:p.area||'未分區',kind:p.kind||'machine',invoiceName:p.invoiceName||'',prodNo:p.prodNo||'',type:p.type||'',vendor:p.vendor||'',program:p.program,style:p.style||'',note:p.note||'',price:p.price||null,perPull:p.perPull||1,initStock:p.initStock||0,firstEvent:p.firstEvent||'',imgUrls:p.imgUrls||[],active:p.active!==false,order:p.order||0,soldAt:null,soldLog:[]}});
     }else{
-      if(p.price===0)delete p.price;if(p.perPull===0)delete p.perPull;
-      const ch={};Object.keys(p).forEach(k=>{if(String(cur[k]??'')!==String(p[k]))ch[k]=p[k]});
-      if(Object.keys(ch).length)ops.push({type:'upd',id:cur.id,code:o.code,ch});
+      if(p.perPull===0)delete p.perPull;
+      const ch={};Object.keys(p).forEach(k=>{const a=k==='imgUrls'?(cur[k]||[]).join('\n'):String(cur[k]??''),b=k==='imgUrls'?p[k].join('\n'):String(p[k]);if(a!==b)ch[k]=p[k]});
+      if(Object.keys(ch).length||flags.length)ops.push({type:'upd',id:cur.id,how:[how].concat(flags).filter(Boolean).join('・'),ch});
     }
   });
   const adds=ops.filter(x=>x.type==='add'),upds=ops.filter(x=>x.type==='upd');
   const nm=k=>(MCOLS.find(c=>c[1]===k)||[k])[0];
-  mImport.ops=ops;
+  const val=(k,v)=>k==='active'?(v?'啟用':'停用'):k==='kind'?(v==='exchange'?'兌幣機':'販售機台'):k==='imgUrls'?v.length+' 張':v;
+  const sm={...SHORT(),...shorts};const lab=o=>label({...o,_short:sm[o.program]||''});
+  mImport.ops=ops;mImport.shorts=shorts;
+  const L=areaList(),na=[...new Set(ops.map(x=>x.type==='add'?x.o.area:x.ch.area).filter(a=>a&&!L.includes(a)))];
+  const noPrice=adds.filter(x=>x.o.kind==='machine'&&!x.o.price).length;
+  const red=s=>/無法拆解|沒有單價|找不到/.test(s);
   sheet('<div class="shd"><div><h2>匯入預覽</h2><div class="tm">'+esc(file.name)+'・共 '+rows.length+' 列</div></div><button class="x" data-act="close" aria-label="關閉">×</button></div>'+
    '<div class="g2"><div class="m"><small>新增機台</small><div class="v n">'+adds.length+'</div></div><div class="m"><small>更新機台</small><div class="v n">'+upds.length+'</div></div></div>'+
    (errs.length?'<div class="warn"><b>'+errs.length+' 列有問題，這些列不會匯入：</b><br>'+errs.slice(0,30).map(esc).join('<br>')+(errs.length>30?'<br>…':'')+'</div>':'')+
-   (ops.length?'<div class="list" style="margin-top:8px">'+adds.map(x=>'<div class="r"><span class="nm"><span><span class="pill ok sm">新增</span> '+esc(x.code+' '+x.o.name)+'</span></span></div>').join('')+
-   upds.map(x=>'<div class="r"><span class="nm"><span><span class="pill sm">更新</span> '+esc(x.code+' '+(mById(x.id)||{}).name)+'</span><span class="tm">'+Object.keys(x.ch).map(k=>esc(nm(k)+' → '+(k==='active'?(x.ch[k]?'啟用':'停用'):k==='kind'?(x.ch[k]==='exchange'?'兌幣機':'販售機台'):x.ch[k])||'（空白）')).join('、')+'</span></span></div>').join('')+'</div>'
-   +(()=>{const L=areaList(),na=[...new Set(ops.map(x=>x.type==='add'?x.o.area:x.ch.area).filter(a=>a&&!L.includes(a)))];return na.length?'<div class="warn" style="background:var(--okbg);color:var(--ok)">會新增區域：'+na.map(esc).join('、')+'</div>':''})()+'<p class="hint">檔案裡沒有的機台維持不變，不會被刪除。區域名稱相同就會放在同一區；改了區域、沒填排放順序的機台會排在新區域最後。</p><button class="btn w" data-act="mImportGo">確認匯入</button>':'<p class="hint">沒有需要變更的內容。</p>'));
+   (noPrice?'<div class="warn">'+noPrice+' 台新機台沒有單價，匯入後請到機台設定補上，否則點算時算不出抽數。</div>':'')+
+   (na.length?'<div class="warn" style="background:var(--okbg);color:var(--ok)">會新增區域：'+na.map(esc).join('、')+'</div>':'')+
+   (Object.keys(shorts).length?'<div class="warn" style="background:var(--pan);color:var(--ink)">作品簡稱：'+Object.entries(shorts).map(([a,b])=>esc(a+' → '+b)).join('、')+'</div>':'')+
+   (ops.length?'<div class="list" style="margin-top:8px">'+adds.map(x=>'<div class="r"><span class="nm"><span><span class="pill ok sm">新增</span> '+esc(lab(x.o))+'</span><span class="tm">'+esc(x.o.area)+(x.o.price?'・'+x.o.price+' 元':'')+'・一抽 '+x.o.perPull+' 張'+(x.how?'・<b style="color:'+(red(x.how)?'var(--red)':'var(--warn)')+'">'+esc(x.how)+'</b>':'')+'</span></span></div>').join('')+
+   upds.map(x=>'<div class="r"><span class="nm"><span><span class="pill sm">更新</span> '+esc(lab({...mById(x.id),...x.ch}))+'</span><span class="tm">'+(x.how?'<b style="color:'+(red(x.how)?'var(--red)':'var(--warn)')+'">'+esc(x.how)+'</b>・':'')+(Object.keys(x.ch).map(k=>esc(nm(k)+' → '+(val(k,x.ch[k])||'（空白）'))).join('、')||'無變更')+'</span></span></div>').join('')+'</div>'
+   +'<p class="hint">檔案裡沒有的機台維持不變，不會被刪除。</p><button class="btn w" data-act="mImportGo">確認匯入</button>':(Object.keys(shorts).length?'<button class="btn w" data-act="mImportGo">確認匯入（只更新簡稱）</button>':'<p class="hint">沒有需要變更的內容。</p>')));
 }
 async function mImportGo(){
   const ops=mImport.ops||[];const adds=ops.filter(x=>x.type==='add').map(x=>x.o);
@@ -712,6 +768,7 @@ async function mImportGo(){
   const L=areaList(),add=newAreas.filter(a=>!L.includes(a)||!(S.settings.areas||[]).includes(a));if(add.length)await store.saveSettings({areas:[...new Set(L.concat(newAreas))]});
   for(const x of ops.filter(x=>x.type==='upd'))await store.update('machines',x.id,x.ch);
   if(adds.length)await store.addMany('machines',adds);
+  if(Object.keys(mImport.shorts||{}).length)await store.saveSettings({shortNames:{...SHORT(),...mImport.shorts}});
   closeSheet();toast('已匯入：新增 '+adds.length+'、更新 '+(ops.length-adds.length));
 }
 
@@ -721,14 +778,14 @@ async function exportXlsx(){
   const L=live().sort((a,b)=>a.ts-b.ts),wb=XLSX.utils.book_new();
   const add=(name,rows)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{'（無資料）':''}]),name);
   const dcols=d=>{const o={};DEN.forEach(k=>o[k+'元']=(d&&d[k])||0);return o};
-  add('點算明細',L.map(c=>{const m=mById(c.mid);return{日期:dk(c.ts),時間:hm(c.ts),編號:m?m.code:'',廠商:m?m.vendor:'',機台:m?label(m):'',...dcols(c.d),金額:c.amt,抽數:pulls(m,c.amt),登記人:c.by}}));
+  add('點算明細',L.map(c=>{const m=mById(c.mid);return{日期:dk(c.ts),時間:hm(c.ts),區域:m?m.area:'',廠商:m?m.vendor:'',機台:m?label(m):'',...dcols(c.d),金額:c.amt,抽數:m&&m.price?pulls(m,c.amt):'',登記人:c.by}}));
   add('繳帳明細',S.payments.filter(p=>!p.deleted&&p.kind==='pay').sort((a,b)=>a.ts-b.ts).map(p=>({日期:dk(p.ts),時間:hm(p.ts),...dcols(p.d),金額:p.amt,登記人:p.by})));
   const tt=totals();
   add('零用金',[{項目:'期初零用金',日期:'',時間:'',金額:tt.pettyTotal,登記人:''}].concat(S.payments.filter(p=>!p.deleted&&p.kind==='petty').sort((a,b)=>a.ts-b.ts).map(p=>({項目:'繳回',日期:dk(p.ts),時間:hm(p.ts),金額:p.amt,登記人:p.by}))).concat([{項目:'未繳回',日期:'',時間:'',金額:tt.pettyLeft,登記人:''}]));
   add('大水庫盤點',[...S.audits].sort((a,b)=>a.ts-b.ts).map(a=>({日期:dk(a.ts),時間:hm(a.ts),...dcols(a.d),帳面:a.book,實際:a.amt,差額:a.diff,備註:a.note,登記人:a.by})));
   const days=eventDays(),agg={};L.forEach(c=>{const x=agg[c.mid]||(agg[c.mid]={t:0});x.t+=c.amt;x[dk(c.ts)]=(x[dk(c.ts)]||0)+c.amt});
-  add('機台排行',machinesSorted().filter(m=>m.kind!=='exchange').sort((a,b)=>((agg[b.id]||{}).t||0)-((agg[a.id]||{}).t||0)).map((m,i)=>{const x=agg[m.id]||{t:0};const o={排名:i+1,編號:m.code,廠商:m.vendor,類型:m.type,機台:label(m),檔期金額:x.t,檔期抽數:pulls(m,x.t),一抽張數:m.perPull,產品編號:m.prodNo||'',節目:m.program||'',發票品名:m.invoiceName||'',拓銷首檔:m.firstEvent||'',初始庫存:m.initStock||'',剩餘庫存:m.initStock?m.initStock-pulls(m,x.t)*m.perPull:'',完售時間:m.soldAt?dk(m.soldAt)+' '+hm(m.soldAt):''};days.forEach(d=>o[d]=x[d]||0);return o}));
-  add('完售時間',S.machines.filter(m=>(m.soldLog||[]).length).flatMap(m=>m.soldLog.map(l=>({編號:m.code,機台:label(m),動作:l.text,日期:dk(l.at),時間:hm(l.at),登記人:l.by}))));
+  add('機台排行',machinesSorted().filter(m=>m.kind!=='exchange').sort((a,b)=>((agg[b.id]||{}).t||0)-((agg[a.id]||{}).t||0)).map((m,i)=>{const x=agg[m.id]||{t:0};const o={排名:i+1,區域:m.area,廠商:m.vendor,類型:m.type,機台:label(m),檔期金額:x.t,單價:m.price||'',檔期抽數:m.price?pulls(m,x.t):'',一抽張數:m.perPull,產品編號:m.prodNo||'',節目:m.program||'',發票品名:m.invoiceName||'',拓銷首檔:m.firstEvent||'',初始庫存:m.initStock||'',剩餘庫存:m.initStock?m.initStock-pulls(m,x.t)*m.perPull:'',完售時間:m.soldAt?dk(m.soldAt)+' '+hm(m.soldAt):''};days.forEach(d=>o[d]=x[d]||0);return o}));
+  add('完售時間',S.machines.filter(m=>(m.soldLog||[]).length).flatMap(m=>m.soldLog.map(l=>({區域:m.area,機台:label(m),動作:l.text,日期:dk(l.at),時間:hm(l.at),登記人:l.by}))));
   const logs=[];S.counts.forEach(c=>(c.edits||[]).forEach(e=>logs.push({類別:'點算',紀錄時間:dk(c.ts)+' '+hm(c.ts),機台:label(mById(c.mid)),修改時間:dk(e.at)+' '+hm(e.at),修改人:e.by,內容:e.text,原因:e.reason})));S.payments.forEach(p=>(p.edits||[]).forEach(e=>logs.push({類別:p.kind==='petty'?'零用金':'繳帳',紀錄時間:dk(p.ts)+' '+hm(p.ts),機台:'',修改時間:dk(e.at)+' '+hm(e.at),修改人:e.by,內容:e.text,原因:e.reason})));
   add('修改紀錄',logs);
   XLSX.writeFile(wb,(S.settings.name||'檔期').replace(/[\\/:*?"<>|]/g,'_')+'_點算繳帳_'+todayKey()+'.xlsx');
@@ -736,6 +793,7 @@ async function exportXlsx(){
 }
 
 /* ---------- 啟動 ---------- */
+window.imgErr=el=>{const d=document.createElement('div');d.className='imgerr';d.textContent='圖片無法顯示，請確認網址或分享權限';el.replaceWith(d)};
 setInterval(()=>{if(UI.view==='count'&&UI.lit&&Date.now()>UI.litUntil){UI.lit=null;refresh()}},15000);
 Promise.resolve(store.init()).catch(fail);
 }
