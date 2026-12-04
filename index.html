@@ -135,8 +135,9 @@ const SEED=[
 ['W','W07','果','抽卡機','黃泉使者 A','',1],['W','W08','果','壓克力抽卡機','鋼之鍊金術師 A','',1],['W','W09','果','抽卡機','鬼滅之刃 A','',1],['W','W10','果','抽卡機','鬼滅之刃 B','',1],['W','W11','普','抽卡機','花子君','',2],['W','W12','普','透卡機','魔法少女小圓 A','',1],['W','W13','普','透卡機','JOJO S6','',1],
 ['W','X3','阿','兌幣機','兌幣機 3','L 型左側',0,'x'],
 ['W','W14','阿','卡片機','（暫定）阿-卡機','',1],['W','W15','阿','抽卡機','（暫定）阿-抽卡','',1],['W','W16','普','抽卡機','（暫定）普-抽卡','',1],['W','W17','宜','抽卡機','（暫定）宜-抽卡','',1],['W','W18','果','載具卡片機','（暫定）果-載具','',1],['W','W19','果','抽卡機','（暫定）果-抽卡','',1]];
-const seedMachines=()=>{const o={E:0,W:0};return SEED.map(s=>({area:s[0],code:s[1],vendor:s[2],type:s[3],name:s[4],note:s[5],perPull:s[6]||1,kind:s[7]==='x'?'exchange':'machine',price:50,initStock:0,prodNo:'',program:'',invoiceName:'',firstEvent:'',active:true,order:++o[s[0]],soldAt:null,soldLog:[]}))};
+const seedMachines=()=>{const o={E:0,W:0};return SEED.map(s=>({area:AREA_OLD[s[0]],code:s[1],vendor:s[2],type:s[3],name:s[4],note:s[5],perPull:s[6]||1,kind:s[7]==='x'?'exchange':'machine',price:50,initStock:0,prodNo:'',program:'',invoiceName:'',firstEvent:'',active:true,order:++o[s[0]],soldAt:null,soldLog:[]}))};
 
+const AREA_OLD={E:'入口對面',W:'作品牆對面'};
 /* ---------- 資料層：示範模式（本機） ---------- */
 function LocalStore(){
   const K='bc_demo_v1';let D=LS.get(K,{settings:null,machines:[],counts:[],payments:[],audits:[]});
@@ -189,7 +190,7 @@ function fail(e){console.error(e);$('#app').innerHTML='<div class="login"><h1>�
 
 /* ---------- 狀態 ---------- */
 const S={settings:null,machines:[],counts:[],payments:[],audits:[],loaded:false};
-const UI={view:'home',sortMode:null,sortDay:null,frozen:null,lit:null,litUntil:0,payTab:'pay',repTab:'rank',repScope:'all',repVendor:'',repArea:'',rDate:todayKey(),rFrom:'11:00',rTo:'14:00',adminTab:'event',adminArea:'E',f:{},doc:'guide',pending:false};
+const UI={view:'home',sortMode:null,sortDay:null,frozen:null,lit:null,litUntil:0,payTab:'pay',repTab:'rank',repScope:'all',repVendor:'',repArea:'',rDate:todayKey(),rFrom:'11:00',rTo:'14:00',adminTab:'event',adminArea:'',f:{},doc:'guide',pending:false};
 let me=LS.get('bc_me',null);
 let isAdmin=false;try{isAdmin=sessionStorage.getItem('bc_admin')===(S.settings&&S.settings.adminHash)}catch(e){}
 const store=window.FIREBASE_CONFIG?FireStore(window.FIREBASE_CONFIG):LocalStore();
@@ -197,7 +198,9 @@ const store=window.FIREBASE_CONFIG?FireStore(window.FIREBASE_CONFIG):LocalStore(
 /* ---------- 計算 ---------- */
 const live=()=>S.counts.filter(c=>!c.deleted);
 const mById=id=>S.machines.find(m=>m.id===id);
-const machinesSorted=()=>[...S.machines].sort((a,b)=>(a.area===b.area?0:a.area==='E'?-1:1)||(a.order-b.order));
+function normAreas(){S.machines.forEach(m=>{if(AREA_OLD[m.area])m.area=AREA_OLD[m.area];if(!m.area)m.area='未分區'})}
+function areaList(){const base=(S.settings&&S.settings.areas)||['入口對面','作品牆對面'];const used=[...new Set(S.machines.map(m=>m.area))];return base.concat(used.filter(a=>!base.includes(a)))}
+const machinesSorted=()=>{const L=areaList();return [...S.machines].sort((a,b)=>(L.indexOf(a.area)-L.indexOf(b.area))||((a.order||0)-(b.order||0)))};
 const sellers=()=>machinesSorted().filter(m=>m.kind!=='exchange'&&m.active!==false);
 const pulls=(m,amt)=>m&&m.price?Math.floor(amt/m.price):0;
 const label=m=>m?('('+m.vendor+') '+m.name+(m.note?'・'+m.note:'')):'（已刪除的機台）';
@@ -219,6 +222,7 @@ const evDay=()=>{const s=S.settings&&S.settings.start;if(!s)return'';const d=Mat
 
 /* ---------- 重繪 ---------- */
 function refresh(){
+  normAreas();
   const a=document.activeElement;
   if(a&&a.closest&&a.closest('#view')&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)){UI.pending=true;return}
   render();
@@ -226,7 +230,7 @@ function refresh(){
 document.addEventListener('focusout',()=>setTimeout(()=>{if(UI.pending){const a=document.activeElement;if(!(a&&a.closest&&a.closest('#view')&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))){UI.pending=false;render()}}},60));
 
 function render(){
-  const app=$('#app');
+  const app=$('#app');normAreas();
   if(!S.loaded){app.innerHTML='<div class="login"><h1>載入中…</h1></div>';return}
   if(!S.settings){app.innerHTML=setupView();return}
   if(!me||me.hash!==S.settings.eventHash){app.innerHTML=loginView();return}
@@ -312,8 +316,9 @@ function countView(){
     h+='<div class="list">'+open.map(m=>mRow(m,info)).join('')+'</div>';
   }else{
     h+='<p class="hint">對照攤位實體位置逐台收錢盒</p>';
-    ['E','W'].forEach(a=>{
-      h+='<div class="ar">'+(a==='E'?'入口對面':'作品牆對面')+'</div><div class="list">';
+    areaList().forEach(a=>{
+      if(!S.machines.some(m=>m.area===a&&m.active!==false&&!m.soldAt))return;
+      h+='<div class="ar">'+esc(a)+'</div><div class="list">';
       machinesSorted().filter(m=>m.area===a&&m.active!==false&&!m.soldAt).forEach(m=>{h+=m.kind==='exchange'?'<div class="r mutd" style="font-size:12px;padding:5px 2px"><span>'+esc(m.name)+(m.note?'・'+esc(m.note):'')+'</span></div>':mRow(m,info,true)});
       h+='</div>';
     });
@@ -399,7 +404,7 @@ function rankView(){
   ms.sort((a,b)=>(agg[b.id]||0)-(agg[a.id]||0));
   const tot=ms.reduce((s,m)=>s+(agg[m.id]||0),0),tp=ms.reduce((s,m)=>s+pulls(m,agg[m.id]||0),0),max=Math.max(1,...ms.map(m=>agg[m.id]||0));
   let h='<div class="chips"><button class="pill'+(all?' on':'')+'" data-act="scope" data-v="all">整個檔期</button>'+eventDays().map(d=>'<button class="pill'+(UI.repScope===d?' on':'')+'" data-act="scope" data-v="'+d+'">'+md(new Date(d+'T00:00').getTime())+'</button>').join('')+'</div>'+
-   '<div class="g2" style="margin-bottom:8px"><select class="in" data-act-change="vendor" aria-label="廠商"><option value="">全部廠商</option>'+vendors.map(v=>'<option'+(UI.repVendor===v?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select><select class="in" data-act-change="area" aria-label="區域"><option value="">全部區域</option><option value="E"'+(UI.repArea==='E'?' selected':'')+'>入口對面</option><option value="W"'+(UI.repArea==='W'?' selected':'')+'>作品牆對面</option></select></div>'+
+   '<div class="g2" style="margin-bottom:8px"><select class="in" data-act-change="vendor" aria-label="廠商"><option value="">全部廠商</option>'+vendors.map(v=>'<option'+(UI.repVendor===v?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select><select class="in" data-act-change="area" aria-label="區域"><option value="">全部區域</option>'+areaList().map(a=>'<option'+(UI.repArea===a?' selected':'')+'>'+esc(a)+'</option>').join('')+'</select></div>'+
    '<div class="g2" style="margin-bottom:8px"><div class="m"><small>'+(all?'檔期業績':'當日業績')+'</small><div class="v n">'+money(tot)+'</div></div><div class="m"><small>'+(all?'檔期銷量':'當日銷量')+'</small><div class="v n">'+num(tp)+' 抽</div></div></div>'+
    '<div class="list"><div class="r tm"><span>排名・機台</span><span>金額・抽數'+(all?'・剩餘庫存':'')+'</span></div>';
   ms.forEach((m,i)=>{const a=agg[m.id]||0;let st='';
@@ -513,9 +518,9 @@ function adminView(){
   return h;
 }
 function machinesAdmin(){
-  const a=UI.adminArea;
+  const L=areaList();if(!L.includes(UI.adminArea))UI.adminArea=L[0];const a=UI.adminArea;
   const ms=machinesSorted().filter(m=>m.area===a);
-  return '<div class="row2" style="justify-content:space-between;align-items:center"><span class="row2"><button class="pill'+(a==='E'?' on':'')+'" data-act="area" data-v="E">入口對面 '+S.machines.filter(m=>m.area==='E'&&m.kind!=='exchange').length+'</button><button class="pill'+(a==='W'?' on':'')+'" data-act="area" data-v="W">作品牆對面 '+S.machines.filter(m=>m.area==='W'&&m.kind!=='exchange').length+'</button></span><button class="btn sm" data-act="newMachine">＋ 新增</button></div>'+
+  return '<div class="row2" style="justify-content:space-between;align-items:center"><button class="btn g sm" data-act="areas">管理區域</button><button class="btn sm" data-act="newMachine">＋ 新增機台</button></div><div class="chips" style="margin-top:8px">'+L.map((x,i)=>'<button class="pill'+(x===a?' on':'')+'" data-act="area" data-i="'+i+'">'+esc(x)+' '+S.machines.filter(m=>m.area===x&&m.kind!=='exchange').length+'</button>').join('')+'</div>'+(ms.length?'':'<p class="hint">這個區域還沒有機台。</p>')+
    '<div class="row2" style="margin:10px 0 4px"><label class="btn g sm" style="display:inline-flex;align-items:center">匯入 Excel／CSV<input type="file" id="mimport" accept=".xlsx,.xls,.csv" style="display:none"></label><button class="btn g sm" data-act="mTemplate">下載機台清單（範本）</button></div><p class="hint">先下載目前的機台清單，在 Excel 修改後再匯入；以「編號」對應，同編號會更新，新編號會新增。按住 ⋮⋮ 拖曳可調整排放順序。</p><div id="mlist">'+ms.map(m=>'<div class="mrow" data-id="'+m.id+'"><span class="handle" aria-label="拖曳">⋮⋮</span><span class="grow nm"><span>'+esc(m.code)+' '+(m.kind==='exchange'?esc(m.name)+'（位置參考）':esc(label(m)))+'</span><span class="tm">'+(m.kind==='exchange'?'兌幣機':esc(m.type)+'・'+m.price+' 元・一抽 '+m.perPull+' 張・庫存 '+(m.initStock?num(m.initStock)+' 張':'未設定'))+(m.active===false?'・停用':'')+'</span></span><button class="pill" data-act="editMachine" data-id="'+m.id+'">編輯</button></div>').join('')+'</div>';
 }
 let sortable;
@@ -527,7 +532,7 @@ function editMachine(id){
   sheet('<div class="shd"><h2>'+(id?'編輯 '+esc(m.code):'新增機台')+'</h2><button class="x" data-act="close" aria-label="關閉">×</button></div>'+
    '<div class="g2">'+f('編號','code')+'<div class="fl"><label for="m_kind">種類</label><select class="in" id="m_kind"><option value="machine"'+(m.kind!=='exchange'?' selected':'')+'>販售機台</option><option value="exchange"'+(m.kind==='exchange'?' selected':'')+'>兌幣機（位置參考）</option></select></div></div>'+
    f('作品名稱','name')+'<div class="g2">'+f('廠商（果／阿／普／宜…）','vendor')+f('機台類型','type')+'</div>'+
-   '<div class="g2">'+f('備註（左／右）','note')+'<div class="fl"><label for="m_area">區域</label><select class="in" id="m_area"><option value="E"'+(m.area==='E'?' selected':'')+'>入口對面</option><option value="W"'+(m.area==='W'?' selected':'')+'>作品牆對面</option></select></div></div>'+
+   '<div class="g2">'+f('備註（左／右）','note')+'<div class="fl"><label for="m_area">區域（可選或輸入新區域）</label><input class="in" id="m_area" list="arealist" value="'+esc(m.area||'')+'"><datalist id="arealist">'+areaList().map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist></div></div>'+
    '<div class="g2">'+f('單價（元）','price','number')+f('一抽張數','perPull','number')+'</div>'+f('初始庫存（張）','initStock','number')+'<div class="g2">'+f('產品編號','prodNo')+f('節目','program')+'</div>'+f('發票品名','invoiceName')+f('拓銷首檔','firstEvent')+
    '<div class="err" id="m_err"></div>'+
    (id?'<button class="btn g w" data-act="thumbsEdit" data-id="'+id+'" style="margin-bottom:8px">▣ 商品縮圖（上傳／刪除）</button>':'<p class="hint">儲存後即可上傳商品縮圖。</p>')+
@@ -616,7 +621,7 @@ document.addEventListener('click',async e=>{
   case 'mDetail':openDetail(id);break;
   case 'export':exportXlsx();break;
   case 'adminTab':UI.adminTab=t.dataset.v;render();break;
-  case 'area':UI.adminArea=t.dataset.v;render();break;
+  case 'area':UI.adminArea=areaList()[+t.dataset.i];render();break;
   case 'saveEvent':{const F=UI.f.ev;if(!F.name||!F.name.trim()){toast('請輸入檔期名稱');break}
     const o={name:F.name.trim(),start:F.start,end:F.end,petty:+F.petty||0};
     if(F.pw&&F.pw.trim())o.eventHash=await sha(F.pw.trim());
@@ -628,9 +633,16 @@ document.addEventListener('click',async e=>{
   case 'resetDemo':{const r=await ask('重設示範資料','會刪除這台裝置上的所有示範資料。','重設',true);if(!r)break;await store.resetAll();closeSheet();break}
   case 'newMachine':editMachine(null);break;
   case 'mTemplate':mTemplate();break;
+  case 'areas':areaSheet();break;
+  case 'areaMv':{const L=areaList(),i=+t.dataset.i,j=i+ +t.dataset.d;if(j<0||j>=L.length)break;[L[i],L[j]]=[L[j],L[i]];await saveAreas(L);setTimeout(areaSheet,60);break}
+  case 'areaAdd':{const v=$('#newArea').value.trim(),L=areaList();if(!v){$('#area_err').textContent='請輸入區域名稱';break}if(L.includes(v)){$('#area_err').textContent='已經有這個區域';break}await saveAreas(L.concat([v]));UI.adminArea=v;setTimeout(areaSheet,60);break}
+  case 'areaDel':{const L=areaList(),a=L[+t.dataset.i];if(S.machines.some(m=>m.area===a))break;await saveAreas(L.filter(x=>x!==a));setTimeout(areaSheet,60);break}
+  case 'areaRen':{const L=areaList(),a=L[+t.dataset.i];const r=await ask('區域改名','「'+esc(a)+'」改成：','改名',false,{ph:a},v=>!v.trim()?'請輸入名稱':(v.trim()!==a&&L.includes(v.trim()))?'已經有這個區域':null);if(r===null)break;const v=r.trim();if(v!==a){for(const m of S.machines.filter(m=>m.area===a))await store.update('machines',m.id,{area:v});await saveAreas(L.map(x=>x===a?v:x));if(UI.adminArea===a)UI.adminArea=v;if(UI.repArea===a)UI.repArea=''}setTimeout(areaSheet,60);break}
   case 'mImportGo':mImportGo();break;
   case 'editMachine':editMachine(id);break;
-  case 'saveMachine':{const g=k=>$('#m_'+k).value.trim();if(!g('name')||!g('code')){$('#m_err').textContent='請填寫編號與名稱';break}
+  case 'saveMachine':{const g=k=>$('#m_'+k).value.trim();if(!g('name')||!g('code')||!g('area')){$('#m_err').textContent='請填寫編號、名稱與區域';break}
+    if(S.machines.some(x=>x.code===g('code')&&x.id!==id)){$('#m_err').textContent='編號 '+g('code')+' 已經有其他機台使用';break}
+    if(!areaList().includes(g('area'))||!(S.settings.areas||[]).includes(g('area')))await store.saveSettings({areas:[...new Set(areaList().concat([g('area')]))]});
     const o={code:g('code'),name:g('name'),vendor:g('vendor'),type:g('type'),note:g('note'),area:g('area'),kind:g('kind'),price:Math.max(1,+g('price')||50),perPull:Math.max(1,+g('perPull')||1),initStock:Math.max(0,+g('initStock')||0),prodNo:g('prodNo'),program:g('program'),invoiceName:g('invoiceName'),firstEvent:g('firstEvent')};
     if(id){const m=mById(id);if(m.area!==o.area)o.order=Math.max(0,...S.machines.filter(x=>x.area===o.area).map(x=>x.order))+1;await store.update('machines',id,o)}
     else{o.order=Math.max(0,...S.machines.filter(x=>x.area===o.area).map(x=>x.order))+1;o.active=true;o.soldAt=null;o.soldLog=[];await store.add('machines',o)}
@@ -641,9 +653,15 @@ document.addEventListener('click',async e=>{
   }
 });
 
+/* ---------- 區域管理 ---------- */
+function areaSheet(){const L=areaList();
+  sheet('<div class="shd"><div><h2>管理區域</h2><div class="tm">順序就是點算「依位置」和機台設定的排列順序</div></div><button class="x" data-act="close" aria-label="關閉">×</button></div><div class="list">'+L.map((a,i)=>{const n=S.machines.filter(m=>m.area===a).length;return '<div class="r"><span class="nm"><span>'+esc(a)+'</span><span class="tm">'+n+' 台（含兌幣機）</span></span><span class="row2"><button class="pill" data-act="areaMv" data-i="'+i+'" data-d="-1"'+(i?'':' disabled')+' aria-label="上移">↑</button><button class="pill" data-act="areaMv" data-i="'+i+'" data-d="1"'+(i<L.length-1?'':' disabled')+' aria-label="下移">↓</button><button class="pill" data-act="areaRen" data-i="'+i+'">改名</button>'+(n?'':'<button class="pill red" data-act="areaDel" data-i="'+i+'">刪除</button>')+'</span></div>'}).join('')+'</div>'+
+   '<div class="row2" style="margin-top:12px"><input class="in" id="newArea" placeholder="新區域名稱，例如：出口旁" style="flex:1"><button class="btn sm" data-act="areaAdd">新增</button></div><div class="err" id="area_err"></div><p class="hint">區域改名時，裡面的機台會一起移過去。有機台的區域不能刪除，請先把機台移到其他區域。</p>')}
+async function saveAreas(L){await store.saveSettings({areas:L})}
+
 /* ---------- 機台匯入 / 範本 ---------- */
 const MCOLS=[['編號','code'],['區域','area'],['排放順序','order'],['種類','kind'],['廠商','vendor'],['機台類型','type'],['作品名稱','name'],['備註（左右）','note'],['單價','price'],['一抽張數','perPull'],['初始庫存','initStock'],['產品編號','prodNo'],['節目','program'],['發票品名','invoiceName'],['拓銷首檔','firstEvent'],['狀態','active']];
-function machineRows(){return machinesSorted().map(m=>({'編號':m.code,'區域':m.area==='E'?'入口對面':'作品牆對面','排放順序':m.order,'種類':m.kind==='exchange'?'兌幣機':'販售機台','廠商':m.vendor||'','機台類型':m.type||'','作品名稱':m.name||'','備註（左右）':m.note||'','單價':m.price,'一抽張數':m.perPull,'初始庫存':m.initStock||0,'產品編號':m.prodNo||'','節目':m.program||'','發票品名':m.invoiceName||'','拓銷首檔':m.firstEvent||'','狀態':m.active===false?'停用':'啟用'}))}
+function machineRows(){return machinesSorted().map(m=>({'編號':m.code,'區域':m.area,'排放順序':m.order,'種類':m.kind==='exchange'?'兌幣機':'販售機台','廠商':m.vendor||'','機台類型':m.type||'','作品名稱':m.name||'','備註（左右）':m.note||'','單價':m.price,'一抽張數':m.perPull,'初始庫存':m.initStock||0,'產品編號':m.prodNo||'','節目':m.program||'','發票品名':m.invoiceName||'','拓銷首檔':m.firstEvent||'','狀態':m.active===false?'停用':'啟用'}))}
 function mTemplate(){if(!window.XLSX){toast('Excel 元件載入失敗，請確認網路');return}
   const wb=XLSX.utils.book_new(),ws=XLSX.utils.json_to_sheet(machineRows(),{header:MCOLS.map(c=>c[0])});
   ws['!cols']=MCOLS.map(c=>({wch:['作品名稱','發票品名','拓銷首檔'].includes(c[0])?22:10}));
@@ -662,7 +680,7 @@ async function mImport(file){
     if(seen.has(o.code)){errs.push(line+'：編號 '+o.code+' 重複');return}seen.add(o.code);
     const cur=S.machines.find(m=>m.code===o.code);
     const p={};
-    if('area' in o&&o.area){const a=/作品|^W$/i.test(o.area)?'W':/入口|^E$/i.test(o.area)?'E':null;if(!a){errs.push(line+'：區域「'+o.area+'」看不懂');return}p.area=a}
+    if('area' in o&&o.area)p.area=AREA_OLD[o.area.toUpperCase()]||o.area;
     if('kind' in o&&o.kind)p.kind=/兌幣/.test(o.kind)?'exchange':'machine';
     for(const k of ['price','perPull','initStock','order']){if(k in o&&o[k]!==''){const n=Number(o[k].replace(/,/g,''));if(!isFinite(n)||n<0){errs.push(line+'：'+MCOLS.find(c=>c[1]===k)[0]+'「'+o[k]+'」不是數字');return}p[k]=Math.floor(n)}}
     for(const k of ['vendor','type','name','note','prodNo','program','invoiceName','firstEvent'])if(k in o)p[k]=o[k];
@@ -684,12 +702,14 @@ async function mImport(file){
    '<div class="g2"><div class="m"><small>新增機台</small><div class="v n">'+adds.length+'</div></div><div class="m"><small>更新機台</small><div class="v n">'+upds.length+'</div></div></div>'+
    (errs.length?'<div class="warn"><b>'+errs.length+' 列有問題，這些列不會匯入：</b><br>'+errs.slice(0,30).map(esc).join('<br>')+(errs.length>30?'<br>…':'')+'</div>':'')+
    (ops.length?'<div class="list" style="margin-top:8px">'+adds.map(x=>'<div class="r"><span class="nm"><span><span class="pill ok sm">新增</span> '+esc(x.code+' '+x.o.name)+'</span></span></div>').join('')+
-   upds.map(x=>'<div class="r"><span class="nm"><span><span class="pill sm">更新</span> '+esc(x.code+' '+(mById(x.id)||{}).name)+'</span><span class="tm">'+Object.keys(x.ch).map(k=>esc(nm(k)+' → '+(k==='area'?(x.ch[k]==='E'?'入口對面':'作品牆對面'):k==='active'?(x.ch[k]?'啟用':'停用'):k==='kind'?(x.ch[k]==='exchange'?'兌幣機':'販售機台'):x.ch[k])||'（空白）')).join('、')+'</span></span></div>').join('')+'</div>'
-   +'<p class="hint">檔案裡沒有的機台維持不變，不會被刪除。</p><button class="btn w" data-act="mImportGo">確認匯入</button>':'<p class="hint">沒有需要變更的內容。</p>'));
+   upds.map(x=>'<div class="r"><span class="nm"><span><span class="pill sm">更新</span> '+esc(x.code+' '+(mById(x.id)||{}).name)+'</span><span class="tm">'+Object.keys(x.ch).map(k=>esc(nm(k)+' → '+(k==='active'?(x.ch[k]?'啟用':'停用'):k==='kind'?(x.ch[k]==='exchange'?'兌幣機':'販售機台'):x.ch[k])||'（空白）')).join('、')+'</span></span></div>').join('')+'</div>'
+   +(()=>{const L=areaList(),na=[...new Set(ops.map(x=>x.type==='add'?x.o.area:x.ch.area).filter(a=>a&&!L.includes(a)))];return na.length?'<div class="warn" style="background:var(--okbg);color:var(--ok)">會新增區域：'+na.map(esc).join('、')+'</div>':''})()+'<p class="hint">檔案裡沒有的機台維持不變，不會被刪除。區域名稱相同就會放在同一區；改了區域、沒填排放順序的機台會排在新區域最後。</p><button class="btn w" data-act="mImportGo">確認匯入</button>':'<p class="hint">沒有需要變更的內容。</p>'));
 }
 async function mImportGo(){
   const ops=mImport.ops||[];const adds=ops.filter(x=>x.type==='add').map(x=>x.o);
-  ['E','W'].forEach(a=>{let mx=Math.max(0,...S.machines.filter(m=>m.area===a).map(m=>m.order||0));adds.filter(o=>o.area===a&&!o.order).forEach(o=>o.order=++mx)});
+  const newAreas=[...new Set(ops.map(x=>x.type==='add'?x.o.area:x.ch.area).filter(Boolean))];
+  newAreas.forEach(a=>{let mx=Math.max(0,...S.machines.filter(m=>m.area===a).map(m=>m.order||0));adds.filter(o=>o.area===a&&!o.order).forEach(o=>o.order=++mx);ops.filter(x=>x.type==='upd'&&x.ch.area===a&&!('order' in x.ch)).forEach(x=>x.ch.order=++mx)});
+  const L=areaList(),add=newAreas.filter(a=>!L.includes(a)||!(S.settings.areas||[]).includes(a));if(add.length)await store.saveSettings({areas:[...new Set(L.concat(newAreas))]});
   for(const x of ops.filter(x=>x.type==='upd'))await store.update('machines',x.id,x.ch);
   if(adds.length)await store.addMany('machines',adds);
   closeSheet();toast('已匯入：新增 '+adds.length+'、更新 '+(ops.length-adds.length));
