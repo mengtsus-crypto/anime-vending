@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>機台操作說明</title>
+<style>
+/* VOICE work — on-the-spot reference for booth staff fixing a machine
+   IDEA a service binder: one tab per vendor, one card per job, photo beside the steps
+   PICTURE the real machine photos with their numbered markers, in a swipeable strip per card
+   COLOUR white ground, black ink, steel panels, alarm red for warnings; matches the counting app
+   TYPE system Chinese sans, bold job titles
+   LAYOUT vendor chips on top; each card = title, photo strip, numbered steps; one column on phone, photo left/steps right on wide screens */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16191c);--ink:light-dark(#111416,#eef1f3);--mut:light-dark(#545c63,#a3acb4);--pan:light-dark(#eef1f3,#1f2327);--line:light-dark(#d0d6db,#3a4047);--red:light-dark(#d41f14,#ff6a60);--redbg:light-dark(#fde9e7,#3a1a18)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16.5px/1.65 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
+html{scroll-padding-top:62px}
+.wrap{max-width:920px;margin:0 auto;padding:0 max(16px,4vw)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--ink);color:var(--bg);padding:24px 0 20px}
+.top h1{font-size:clamp(26px,6vw,38px);line-height:1.1;margin:0 0 6px}
+.top p{margin:0;opacity:.85;font-size:15px}
+.chips{position:sticky;top:0;z-index:3;background:var(--bg);border-bottom:1px solid var(--line)}
+.chips .wrap{display:flex;gap:6px;overflow-x:auto;padding-top:10px;padding-bottom:10px}
+.chips a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:6px 12px;border-radius:999px;background:var(--pan)}
+.chips a.on{background:var(--ink);color:var(--bg)}
+</style>
+<header class="top"><div class="wrap">
+<h1>機台操作說明</h1>
+<p>補卡、換耗材、卡幣、清幣都在這裡。照片上的橘色編號 ➊➋ 對應文字裡的編號，點照片可以放大。</p>
+</div></header>
+<nav class="chips" aria-label="廠商"><div class="wrap" id="chips"></div></nav>
+
+<style>
+.ch{padding:22px 0 4px}
+.ch>h2{font-size:24px;margin:0 0 2px;line-height:1.2}
+.ch>.sub{color:var(--mut);font-size:14.5px;margin:0 0 10px}
+.toc{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.toc a{font-size:13.5px;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:3px 10px;text-decoration:none}
+.card{border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.card h3{font-size:19px;margin:0;line-height:1.3}
+.card .tag{font-size:12.5px;color:var(--mut)}
+.ph{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}
+.ph button{flex:none;scroll-snap-align:start;border:0;padding:0;background:var(--pan);border-radius:10px;overflow:hidden;cursor:zoom-in;position:relative}
+.ph img{display:block;height:230px;width:auto;max-width:none}
+.ph button span{display:block;font-size:12.5px;color:var(--mut);padding:4px 6px;text-align:left;background:var(--bg)}
+.ph button{display:flex;flex-direction:column;border:1px solid var(--line)!important}
+ol.st{margin:0;padding:0;list-style:none;counter-reset:s}
+ol.st li{counter-increment:s;position:relative;padding:4px 0 6px 34px}
+ol.st li::before{content:counter(s);position:absolute;left:0;top:5px;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-size:13px;font-weight:700}
+ul.pt{margin:0;padding-left:20px}
+ul.pt li{margin-bottom:4px}
+.lab{font-weight:700;font-size:14px;color:var(--mut);margin:2px 0}
+.warn{background:var(--redbg);color:var(--red);border-radius:10px;padding:9px 12px;font-size:15px}
+.note{background:var(--pan);border-radius:10px;padding:9px 12px;font-size:15px}
+@media(min-width:780px){.card{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:start}.card .head{grid-column:1/-1}.ph{flex-wrap:wrap;overflow:visible}.ph img{height:210px}}
+</style>
+<main class="wrap" id="main"></main>
+
+<style>
+#lb{position:fixed;inset:0;z-index:10;background:rgba(8,10,12,.92);display:none;flex-direction:column}
+#lb.show{display:flex}
+#lb .bar{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;color:#fff;font-size:14px}
+#lb .bar button{border:0;background:rgba(255,255,255,.16);color:#fff;border-radius:999px;min-width:44px;height:44px;font-size:20px;cursor:pointer}
+#lb .im{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;padding:0 10px 14px}
+#lb img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px}
+#lb.big img{max-width:none;max-height:none;width:180%}
+</style>
+<div id="lb" role="dialog" aria-modal="true" aria-label="放大照片"><div class="bar"><span id="lbt"></span><span style="display:flex;gap:8px"><button id="lbz" aria-label="放大或縮小">⤢</button><button id="lbx" aria-label="關閉">×</button></span></div><div class="im"><img id="lbi" alt=""></div></div>
+
+<script>
+{
+const D=[
+{id:'pt',name:'普泰收藏卡',sub:'投 1 枚 50 元，按圓形按鈕，隨機掉 2 張收藏卡。',items:[
+ {t:'機台與收藏卡',img:[['m01-1','機台外觀'],['m01-2','收藏卡示意']],pts:['投 1 枚 50 元，按下圓形按鈕，隨機掉出 2 張收藏卡。']},
+ {t:'開關機、當機重啟、錢箱位置',img:[['m02-1','開關機按鈕 ➊'],['m02-2','排線 ➋➌、錢箱 ➍']],lab1:'開關機',pts:['開關機按鈕在 ➊。'],lab2:'當機時（投幣後沒有掉卡）',steps:['先按 ➊ 重新啟動機器。','還是沒反應：把 ➋➌ 的排線拔掉重插，再按 ➊ 重新啟動。'],note:'錢箱在 ➍。'},
+ {t:'鑰匙',img:[['m03-1','鑰匙']],pts:['點交時每台機台一套：深藍色 1 把、水藍色 2 把。','2 把水藍色鑰匙長得一樣，使用時不分上下。']},
+ {t:'更換陳列卡片',img:[['m04-1','螺絲 ➊➋']],steps:['轉開 ➊➋ 兩顆螺絲。','整面陳列板可以放 12 張卡片，排好後鎖回螺絲。']},
+ {t:'補充卡片',img:[['m05-1','移動卡匣 ➊'],['m05-2','文鎮 ➋'],['m05-3','歪樓狀況']],steps:['按下 ➊ 紅色卡榫按鈕，卡匣會往前挪，方便補卡。','補充卡片，把 ➋ 凸字文鎮放在卡匣最上方，避免飛卡。','補完後，務必把螺絲向上扣回固定。'],note:'普泰每袋 81 張，卡匣放滿約 3 袋。即使放了文鎮，卡片還是可能歪掉（歪樓），只能在補卡時調整；賣得快的作品可以少量多次補。',warn:'補完一定要把螺絲扣回固定。'},
+ {t:'投幣數量顯示',img:[['m06-1','機台正面'],['m06-2','投幣數 ➊']],pts:['可以一次投好幾枚 50 元，已投入的數量顯示在 ➊。'],warn:'為了避免當機，機台檯面要放「一次限投一枚 50 元」的標語，開店前檢查。'}
+]},
+{id:'ald',name:'阿拉丁卡片機',sub:'投 1 枚 50 元，10 秒內選卡片，列印出選到的相卡 1 張。',items:[
+ {t:'機台介紹',img:[['m07-1','機台外觀']],pts:['投 1 枚 50 元，10 秒內選取卡片（考驗眼力和手速），印出選到的相卡 1 張。']},
+ {t:'開機',img:[['m08-1','開機鍵 ➊']],steps:['按一下 ➊ 開機。','機器會自動跑約 1 分鐘。','螢幕出現正確的作品畫面，就是開機完成。']},
+ {t:'什麼時候要換耗材',img:[['m09-1','提示字樣 ➊、木門 ➋'],['m09-2','印表機 ➌']],pts:['螢幕出現 ➊ 的字樣，代表墨水用完，要換印表機裡的整組耗材（墨水卷軸＋相紙）。這時就算客人投幣，機器也不會動。','印表機在下方木門內 ➋，打開印表機 ➌ 換耗材。']},
+ {t:'換耗材 1：拆墨水卷軸',img:[['m10-1','卷軸 ➊➋']],steps:['依序卸下 ➊、➋ 兩個墨水卷軸。'],note:'看到 ➋ 軸心露出黃色，就是墨水已經用完。'},
+ {t:'換耗材 2：拆相紙',img:[['m11-1','相紙 ➊、黑色軸心 ➋']],steps:['墨水卷軸拿出來後才看得到相紙 ➊，先把相紙捲好再取出。','整卷取出後，把兩邊的黑色軸心 ➋ 拆下來。'],note:'黑色軸心不是耗材，不要丟，裝新相紙時要用。',warn:'就算墨水用完、相紙還剩很多，也一定要整組一起換新。'},
+ {t:'換耗材 3：裝新相紙',img:[['m12-1','耗材箱 ➊、軸心 ➋'],['m12-2','縫隙 ➌'],['m12-3','縫隙 ➍']],steps:['耗材箱 ➊ 裡有 2 組耗材（1 組 = 墨水卷軸＋相紙），取出一組。','把黑色軸心卡進新的相紙卷 ➋。','裝進機器後，撕掉「pull」貼紙。','拉出相紙，卡進 ➌ 的縫隙（藍色箭頭處）。','相紙再卡進 ➍ 的縫隙，聽到「逼逼」聲就對了。']},
+ {t:'換耗材 4：裝新墨水卷軸',img:[['m13-1','依顏色卡入 ➊'],['m13-2','拉平 ➋']],steps:['墨水卷軸依顏色放進對應的卡榫（黃對黃、白對白）➊。','把墨水帶拉平整 ➋。']},
+ {t:'換耗材 5：關門、進紙、收舊耗材',img:[['m14-1','➊ 正常'],['m14-2','➋ 異常'],['m14-3','空白相紙 ➌'],['m14-4','耗材箱 ➍']],steps:['確實關上印表機門：燈號像 ➊ 是正常，像 ➋ 代表沒關好。','關好後機器會先出 5 張空白相紙 ➌，自動裁切。','拆下來的舊耗材（相紙＋墨水卷軸）收回耗材箱 ➍，就是拿新耗材的那一箱。'],warn:'如果客人已經投幣，請他先準備：5 張空白紙出完後，機器會直接開始倒數。'},
+ {t:'卡幣',img:[['m15-1','母幣位置 ➊']],pts:['很少發生。通常是投了 50 元機器沒反應，按退幣鈕卡住的 50 元才會退出。'],lab2:'處理方式',steps:['先從這台的錢箱拿 50 元退給客人。','檢查 ➊ 的母幣還在不在。','如果 ➊ 沒有 50 元，從這台機器的錢箱拿一枚補上（可能運作時一起掉進錢箱了）。']},
+ {t:'錢箱',img:[['m16-1','投幣口 ➊、錢箱 ➋']],pts:['投入的 50 元從 ➊ 掉進錢箱，錢箱在 ➋。','收錢時注意錢箱周圍有沒有彈出來的 50 元。']}
+]},
+{id:'ry',name:'睿儀透卡機',sub:'投 1 枚 50 元，按圓形按鈕，隨機掉 1 張透卡。',items:[
+ {t:'機台介紹',img:[['m17-1','機台外觀 1'],['m17-2','機台外觀 2']],pts:['投 1 枚 50 元，按下圓形按鈕，隨機掉出 1 張收藏卡。']},
+ {t:'補卡注意',img:[['m18-1','自黏袋方向']],pts:['透卡有 PVC 自黏袋，補卡時封口要朝內（朝自己）。','卡面朝上放：掉出來時客人先看到背面，翻開才有驚喜感。'],warn:'封口朝內，比較不容易卡住。'}
+]},
+{id:'dbj',name:'阿拉丁兌幣機',sub:'限投 100 元，換 2 枚 50 元。',items:[
+ {t:'機台介紹',img:[['m19-1','兌幣機外觀']],pts:['主要功能是兌換 50 元。','只能投 100 元，換出 2 枚 50 元。']},
+ {t:'外觀、鑰匙',img:[['m20-1','位置 ➊➋➌'],['m20-2','鑰匙']],lab1:'鑰匙',pts:['➊ 用黑色鑰匙。','➋、➌ 用黃色鑰匙。'],lab2:'功能位置',pts2:['➊ 50 元硬幣投入口','➋ 機台開關、功能主控盤','➌ 100 元錢箱']},
+ {t:'開關機、清幣',img:[['m21-1','開關 ➊、按鍵 ➋➌、出幣口 ➎']],lab1:'開關機',pts:['開關機按鈕在 ➊。'],lab2:'清幣（清點機器裡 50 元的庫存）',steps:['先準備一個可以裝大量 50 元的盒子。','按【➋ 確定】叫出選單，按【➌ 下】找到【➍ 清幣】。','盒子放好後按【➋ 確定】，➎ 會噴出大量 50 元。','清完後往下找到【➏ 退出】，兌幣機才會恢復正常兌幣。'],warn:'一定要先準備好盒子再按確定。進入選單需要密碼，請向負責人確認。'},
+ {t:'錢箱與大水庫',img:[['m22-1','整理百鈔 ➊'],['m22-2','錢箱抽屜 ➋'],['m22-3','放紙盒收鈔']],steps:['準備一個摺疊籃當大水庫。','有空檔就整理兌幣機錢箱的鈔票：每 10 張對折、累積 100 張一捆 ➊，繳帳會快很多。','整理時把錢箱抽屜完整拉出來，檢查有沒有漏掉的鈔票 ➋。'],note:'準備 2 個長型小紙盒（一番賞的獎品紙盒最剛好）放進錢箱抽屜收 100 元。拿出來整理時，馬上把備用紙盒放回去，下次才有盒子可以裝。大水庫就是從兌幣機錢箱整理出來、準備繳帳的鈔票。'}
+]}];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ol=a=>a&&a.length?'<ol class="st">'+a.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol>':'';
+const ul=a=>a&&a.length?'<ul class="pt">'+a.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'';
+document.getElementById('chips').innerHTML=D.map((c,i)=>'<a href="#'+c.id+'"'+(i?'':' class="on"')+'>'+esc(c.name)+'</a>').join('');
+document.getElementById('main').innerHTML=D.map(c=>'<section class="ch" id="'+c.id+'"><h2>'+esc(c.name)+'</h2><p class="sub">'+esc(c.sub)+'</p><div class="toc">'+c.items.map((it,k)=>'<a href="#'+c.id+'-'+k+'">'+esc(it.t)+'</a>').join('')+'</div>'+
+ c.items.map((it,k)=>'<article class="card" id="'+c.id+'-'+k+'"><div class="head"><div class="tag">'+esc(c.name)+'</div><h3>'+esc(it.t)+'</h3></div>'+
+ '<div class="ph">'+it.img.map(m=>'<button type="button" data-src="manual/'+m[0]+'.jpg" data-cap="'+esc(m[1])+'"><img src="manual/'+m[0]+'.jpg" alt="'+esc(it.t+'：'+m[1])+'" loading="lazy"><span>'+esc(m[1])+'</span></button>').join('')+'</div>'+
+ '<div>'+(it.lab1?'<div class="lab">'+esc(it.lab1)+'</div>':'')+ul(it.pts)+(it.lab2?'<div class="lab" style="margin-top:8px">'+esc(it.lab2)+'</div>':'')+ul(it.pts2)+ol(it.steps)+
+ (it.note?'<div class="note" style="margin-top:8px">'+esc(it.note)+'</div>':'')+(it.warn?'<div class="warn" style="margin-top:8px">'+esc(it.warn)+'</div>':'')+'</div></article>').join('')+'</section>').join('')+'<p style="color:var(--mut);font-size:14px;padding:16px 0 40px">內容整理自「機台說明」投影片 P1～22。</p>';
+const lb=document.getElementById('lb'),lbi=document.getElementById('lbi');
+document.getElementById('main').addEventListener('click',e=>{const b=e.target.closest('[data-src]');if(!b)return;lbi.src=b.dataset.src;lbi.alt=b.dataset.cap;document.getElementById('lbt').textContent=b.dataset.cap;lb.classList.remove('big');lb.classList.add('show')});
+document.getElementById('lbx').onclick=()=>lb.classList.remove('show');
+document.getElementById('lbz').onclick=()=>lb.classList.toggle('big');
+lb.addEventListener('click',e=>{if(e.target===lb||e.target.classList.contains('im'))lb.classList.remove('show')});
+addEventListener('keydown',e=>{if(e.key==='Escape')lb.classList.remove('show')});
+const links=[...document.querySelectorAll('#chips a')];
+const io=new IntersectionObserver(es=>es.forEach(x=>{if(x.isIntersecting){links.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+x.target.id))}}),{rootMargin:'-70px 0px -70% 0px'});
+D.forEach(c=>io.observe(document.getElementById(c.id)));
+}
+</script>
+</body>
+</html>
